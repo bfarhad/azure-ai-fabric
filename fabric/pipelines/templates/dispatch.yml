@@ -1,0 +1,26 @@
+# Dispatcher job template. Reference it from your repository with:  - template: fabric/pipelines/templates/dispatch.yml@aifabric
+# Needs: variable group `ai-fabric`, and a repository resource with alias `aifabric` in the root pipeline.
+parameters:
+  - name: vmImage
+    type: string
+    default: ubuntu-latest
+
+jobs:
+  - job: dispatch
+    displayName: Dispatch ready work items
+    pool:
+      vmImage: ${{ parameters.vmImage }}
+    timeoutInMinutes: 10
+    steps:
+      - checkout: aifabric
+        fetchDepth: 1
+        persistCredentials: false
+      - bash: |
+          set -euo pipefail
+          marker=$(find "$PIPELINE_WORKSPACE/s" -maxdepth 3 -name .ai-fabric-root | head -1)
+          [ -n "$marker" ] || { echo "##vso[task.logissue type=error]fabric checkout not found"; exit 1; }
+          export FABRIC_DIR=$(dirname "$marker")
+          python3 "$FABRIC_DIR/fabric/scripts/dispatch.py"
+        displayName: Claim work and queue agent runs
+        env:
+          SYSTEM_ACCESSTOKEN: $(System.AccessToken)

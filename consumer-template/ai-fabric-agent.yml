@@ -1,0 +1,32 @@
+# Copy to your code repository and create a pipeline named "ai-fabric-agent" (the name is configurable with
+# the variable AGENT_PIPELINE_NAME). The dispatcher queues it with a role and a work item id.
+trigger: none
+pr: none
+
+parameters:
+  - name: role
+    type: string
+    values: [spec, implement, review]
+  - name: workItemId
+    type: number
+
+resources:
+  repositories:
+    - repository: aifabric
+      type: github
+      name: YOUR_GITHUB_OWNER/azure-ai-fabric
+      endpoint: YOUR_GITHUB_SERVICE_CONNECTION
+      ref: refs/tags/v0.1.0
+
+variables:
+  - group: ai-fabric
+
+jobs:
+  - template: fabric/pipelines/templates/agent.yml@aifabric
+    parameters:
+      role: ${{ parameters.role }}
+      workItemId: ${{ parameters.workItemId }}
+      connections:                      # literal service connection name per role
+        spec: aif-spec
+        implement: aif-implement
+        review: aif-review

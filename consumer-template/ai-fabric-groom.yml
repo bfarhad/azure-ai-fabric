@@ -1,0 +1,27 @@
+# Copy to your code repository and create a pipeline named "ai-fabric-groom".
+# Backlog grooming ("task cleaning"): reviews Backlog items, comments, tags, optionally promotes a few.
+trigger: none
+pr: none
+
+schedules:
+  - cron: "0 6 * * 1-5"
+    displayName: Weekdays at 06:00 UTC
+    branches:
+      include: [main]
+    always: true
+
+resources:
+  repositories:
+    - repository: aifabric
+      type: github
+      name: YOUR_GITHUB_OWNER/azure-ai-fabric
+      endpoint: YOUR_GITHUB_SERVICE_CONNECTION
+      ref: refs/tags/v0.1.0
+
+variables:
+  - group: ai-fabric
+
+jobs:
+  - template: fabric/pipelines/templates/groom.yml@aifabric
+    parameters:
+      serviceConnection: aif-groom      # literal name of your Azure service connection for this role

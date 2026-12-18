@@ -1,0 +1,46 @@
+# Deploys infra/main.bicep. Create a pipeline from this file in the repository that holds the fabric infra.
+# The service connection needs Owner (or Contributor plus User Access Administrator) on the resource group.
+trigger: none
+pr: none
+
+parameters:
+  - name: resourceGroup
+    type: string
+  - name: location
+    type: string
+    default: swedencentral
+  - name: organizationName
+    type: string
+  - name: countryCode
+    type: string
+  - name: whatIfOnly
+    type: boolean
+    default: true
+
+stages:
+  - stage: infra
+    jobs:
+      - job: deploy
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: ${{ iif(parameters.whatIfOnly, 'What-if', 'Deploy') }} infrastructure
+            inputs:
+              azureSubscription: aif-infra   # literal name of an Azure Resource Manager service connection
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -euo pipefail
+                az group create -n "$RG" -l "$LOC" --only-show-errors >/dev/null
+                mode=create; [ "$WHAT_IF" = "True" ] && mode=what-if
+                az deployment group "$mode" -g "$RG" \
+                  --template-file infra/main.bicep \
+                  --parameters organizationName="$ORG_NAME" countryCode="$COUNTRY"
+            env:
+              RG: ${{ parameters.resourceGroup }}
+              LOC: ${{ parameters.location }}
+              ORG_NAME: ${{ parameters.organizationName }}
+              COUNTRY: ${{ parameters.countryCode }}
+              WHAT_IF: ${{ parameters.whatIfOnly }}

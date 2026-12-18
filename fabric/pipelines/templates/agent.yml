@@ -1,0 +1,55 @@
+# One agent run (spec, implement or review) for one work item.
+# Reference with:  - template: fabric/pipelines/templates/agent.yml@aifabric
+parameters:
+  - name: role
+    type: string
+    values: [spec, implement, review]
+  - name: workItemId
+    type: number
+  # One service connection per role, so each role has its own identity and its own permissions.
+  # Names must be literals (no variables).
+  - name: connections
+    type: object
+    default:
+      spec: aif-spec
+      implement: aif-implement
+      review: aif-review
+  - name: vmImage
+    type: string
+    default: ubuntu-latest
+  - name: claudeCodeVersion
+    type: string
+    default: latest
+
+jobs:
+  - job: agent
+    displayName: ${{ parameters.role }} agent for work item ${{ parameters.workItemId }}
+    pool:
+      vmImage: ${{ parameters.vmImage }}
+    timeoutInMinutes: 90
+    steps:
+      # Full history: the runner diffs against the default branch and pushes a new branch.
+      - checkout: self
+        fetchDepth: 0
+        persistCredentials: false
+      - checkout: aifabric
+        fetchDepth: 1
+        persistCredentials: false
+      - task: AzureCLI@2
+        displayName: Run ${{ parameters.role }} agent
+        inputs:
+          azureSubscription: ${{ parameters.connections[parameters.role] }}
+          scriptType: bash
+          scriptLocation: inlineScript
+          inlineScript: |
+            set -euo pipefail
+            npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION" >/dev/null
+            marker=$(find "$PIPELINE_WORKSPACE/s" -maxdepth 3 -name .ai-fabric-root | head -1)
+            export FABRIC_DIR=$(dirname "$marker")
+            python3 "$FABRIC_DIR/fabric/scripts/run_agent.py" --role "$AGENT_ROLE" --work-item "$WORK_ITEM_ID"
+        env:
+          AGENT_ROLE: ${{ parameters.role }}
+          WORK_ITEM_ID: ${{ parameters.workItemId }}
+          CLAUDE_CODE_VERSION: ${{ parameters.claudeCodeVersion }}
+          SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+          GITHUB_TOKEN: $(GITHUB_TOKEN)

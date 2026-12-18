@@ -1,0 +1,25 @@
+# Copy to your code repository (any language, Azure Repos Git or GitHub) and create a pipeline
+# named "ai-fabric-dispatch" from it. Settings come from the variable group `ai-fabric`.
+trigger: none
+pr: none
+
+schedules:
+  - cron: "*/15 * * * 1-5"
+    displayName: Every 15 minutes on weekdays
+    branches:
+      include: [main]
+    always: true
+
+resources:
+  repositories:
+    - repository: aifabric            # keep this alias: the templates refer to it
+      type: github                    # use "git" if you mirrored the fabric repo into Azure Repos
+      name: YOUR_GITHUB_OWNER/azure-ai-fabric
+      endpoint: YOUR_GITHUB_SERVICE_CONNECTION   # an Azure DevOps GitHub service connection (a literal name)
+      ref: refs/tags/v0.1.0           # pin a release
+
+variables:
+  - group: ai-fabric
+
+jobs:
+  - template: fabric/pipelines/templates/dispatch.yml@aifabric

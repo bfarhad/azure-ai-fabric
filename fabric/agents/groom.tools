@@ -1,0 +1,4 @@
+# Read-only: the groomer may look at the repository but cannot edit or run anything.
+Read
+Grep
+Glob

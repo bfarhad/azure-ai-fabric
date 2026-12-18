@@ -1,0 +1,7 @@
+# Read-only reviewer.
+Read
+Grep
+Glob
+Bash(git diff:*)
+Bash(git log:*)
+Bash(git show:*)

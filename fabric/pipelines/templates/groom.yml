@@ -1,0 +1,44 @@
+# Backlog grooming ("task cleaning") job template.
+# Reference with:  - template: fabric/pipelines/templates/groom.yml@aifabric
+parameters:
+  - name: vmImage
+    type: string
+    default: ubuntu-latest
+  # Name of the Azure Resource Manager service connection (workload identity federation) whose identity
+  # holds the "Foundry User" role. Must be a literal: Azure Pipelines does not allow variables here.
+  - name: serviceConnection
+    type: string
+    default: aif-groom
+  - name: claudeCodeVersion
+    type: string
+    default: latest
+
+jobs:
+  - job: groom
+    displayName: Groom the backlog
+    pool:
+      vmImage: ${{ parameters.vmImage }}
+    timeoutInMinutes: 30
+    steps:
+      - checkout: self
+        fetchDepth: 1
+        persistCredentials: false
+      - checkout: aifabric
+        fetchDepth: 1
+        persistCredentials: false
+      - task: AzureCLI@2
+        displayName: Groom backlog items
+        inputs:
+          azureSubscription: ${{ parameters.serviceConnection }}
+          scriptType: bash
+          scriptLocation: inlineScript
+          inlineScript: |
+            set -euo pipefail
+            npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION" >/dev/null
+            marker=$(find "$PIPELINE_WORKSPACE/s" -maxdepth 3 -name .ai-fabric-root | head -1)
+            export FABRIC_DIR=$(dirname "$marker")
+            python3 "$FABRIC_DIR/fabric/scripts/groom.py"
+        env:
+          CLAUDE_CODE_VERSION: ${{ parameters.claudeCodeVersion }}
+          SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+          GITHUB_TOKEN: $(GITHUB_TOKEN)

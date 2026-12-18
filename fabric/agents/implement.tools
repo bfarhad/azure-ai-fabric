@@ -1,0 +1,15 @@
+# The implementer can read, edit and run the project's own build and test tooling.
+# Extend per repository with the variable AGENT_EXTRA_TOOLS_IMPLEMENT (comma separated),
+# for example: Bash(go test:*),Bash(go vet:*)
+# Verify the permission syntax against your installed Claude Code version.
+Read
+Grep
+Glob
+Write
+Edit
+Bash(git status:*)
+Bash(git diff:*)
+Bash(git log:*)
+Bash(ls:*)
+Bash(cat:*)
+Bash(openspec:*)
