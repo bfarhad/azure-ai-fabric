@@ -39,6 +39,13 @@ parameters:
   - name: tags                # JSON object; add project, environment, managed-by to filter in Cost Management
     type: string
     default: '{"workload":"ai-fabric"}'
+  # The runner (infra/runner.bicep): the registry first, then the image by digest. See docs/setup.md.
+  - name: deployRunner
+    type: boolean
+    default: false
+  - name: runnerImage         # registry@sha256:... of infra/runner, empty: no runner job yet
+    type: string
+    default: ''
   - name: whatIfOnly
     type: boolean
     default: true
@@ -83,4 +90,6 @@ stages:
               BUDGET_EMAILS: ${{ parameters.budgetContactEmails }}
               TAGS: ${{ parameters.tags }}
               WHAT_IF: ${{ parameters.whatIfOnly }}
+              DEPLOY_RUNNER: ${{ parameters.deployRunner }}
+              RUNNER_IMAGE: ${{ parameters.runnerImage }}
               BUILD_ID: $(Build.BuildId)

@@ -17,6 +17,9 @@ parameters:
   - name: vmImage
     type: string
     default: ubuntu-latest
+  - name: poolName
+    type: string
+    default: ''   # empty: Microsoft-hosted vmImage; set: a self-hosted pool, e.g. the Container Apps runner pool
   - name: claudeCodeVersion
     type: string
     default: latest
@@ -25,7 +28,10 @@ jobs:
   - job: agent
     displayName: ${{ parameters.role }} agent for work item ${{ parameters.workItemId }}
     pool:
-      vmImage: ${{ parameters.vmImage }}
+      ${{ if eq(parameters.poolName, '') }}:
+        vmImage: ${{ parameters.vmImage }}
+      ${{ else }}:
+        name: ${{ parameters.poolName }}
     timeoutInMinutes: 90
     steps:
       # Full history: the runner diffs against the default branch and pushes a new branch.
