@@ -169,6 +169,8 @@ resource deployments 'Microsoft.CognitiveServices/accounts/deployments@2025-10-0
       name: m.model
       version: m.version
     }
+    // Anthropic models require it; the published Bicep type does not list it yet.
+    #disable-next-line BCP037
     modelProviderData: {
       organizationName: organizationName
       countryCode: countryCode

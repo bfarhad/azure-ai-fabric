@@ -21,6 +21,12 @@ The template creates a Foundry account and project, Claude deployments, a manage
 Grafana and a budget. Check the model names and versions in `main.bicep` against the Foundry model catalog
 before you deploy; they change over time.
 
+Or deploy from Azure DevOps: create a pipeline from `infra/pipelines/deploy-infra.yml` and run it with
+`whatIfOnly` true first. Parameters: `serviceConnection` (default `aif-infra`, Owner on the subscription),
+`resourceGroup`, `location`, `organizationName`, `countryCode`, `industry`, the three `ado*` values below,
+`monthlyBudget` with `budgetContactEmails` (comma separated), and `tags` (a JSON object, for Cost Management
+filters). A real run prints the values for the variable group (`infra/scripts/outputs.sh`).
+
 To create the federated credentials in the same deployment, also set `adoOrganizationId`,
 `adoOrganizationName` and `adoProjectName` in the parameters file. Otherwise add them by hand in step 2.
 
