@@ -62,7 +62,7 @@ with Diagram(
     agent >> Edge(label="job runs on") >> runner
     acr >> Edge(style="dashed") >> runner
     vault >> Edge(color=SECRET, style="dashed", label="PAT for scaler") >> runner
-    runner >> Edge(color=MODEL, label="Claude Code headless,\nscrubbed environment") >> foundry
+    runner >> Edge(color=MODEL, label="Agent Framework agent,\nguarded tools, Entra token") >> foundry
     ids >> Edge(color=MODEL, style="dashed", label="Foundry User") >> foundry
     runner >> Edge(color=CODE, label="path guard, then push\n+ open PR") >> prs
     prs >> Edge(color=CODE) >> repo
