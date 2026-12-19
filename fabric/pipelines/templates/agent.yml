@@ -20,9 +20,6 @@ parameters:
   - name: poolName
     type: string
     default: ''   # empty: Microsoft-hosted vmImage; set: a self-hosted pool, e.g. the Container Apps runner pool
-  - name: claudeCodeVersion
-    type: string
-    default: 2.1.353   # pinned: a new Claude Code release can change tool names and flags; raise it in a reviewed change
 
 jobs:
   - job: agent
@@ -49,13 +46,14 @@ jobs:
           scriptLocation: inlineScript
           inlineScript: |
             set -euo pipefail
-            npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION" >/dev/null
             marker=$(find "$PIPELINE_WORKSPACE/s" -maxdepth 3 -name .ai-fabric-root | head -1)
             export FABRIC_DIR=$(dirname "$marker")
-            python3 "$FABRIC_DIR/fabric/scripts/run_agent.py" --role "$AGENT_ROLE" --work-item "$WORK_ITEM_ID"
+            # Agent Framework and its dependencies, pinned by hash (fabric/requirements.txt)
+            python3 -m venv "$AGENT_TEMPDIRECTORY/aif-venv"
+            "$AGENT_TEMPDIRECTORY/aif-venv/bin/pip" install -q --require-hashes --only-binary=:all: -r "$FABRIC_DIR/fabric/requirements.txt"
+            "$AGENT_TEMPDIRECTORY/aif-venv/bin/python" "$FABRIC_DIR/fabric/scripts/run_agent.py" --role "$AGENT_ROLE" --work-item "$WORK_ITEM_ID"
         env:
           AGENT_ROLE: ${{ parameters.role }}
           WORK_ITEM_ID: ${{ parameters.workItemId }}
-          CLAUDE_CODE_VERSION: ${{ parameters.claudeCodeVersion }}
           SYSTEM_ACCESSTOKEN: $(System.AccessToken)
           GITHUB_TOKEN: $(GITHUB_TOKEN)

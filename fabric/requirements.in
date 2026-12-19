@@ -1,0 +1,7 @@
+# Runtime dependencies of the agent runs. Regenerate requirements.txt after a change:
+#   uv pip compile --python-version 3.12 --python-platform x86_64-manylinux_2_28 --generate-hashes \
+#     fabric/requirements.in -o fabric/requirements.txt
+agent-framework-core==1.29.0
+agent-framework-anthropic==1.0.0b261215
+anthropic==2.23.0
+azure-identity==1.27.1

@@ -8,7 +8,7 @@ It works with code in **Azure Repos Git or GitHub**, in any language. You instal
 pipeline files and one variable group to your repository. Nothing else in your repository changes.
 
 > Status: early release. The Python code and Bicep template are tested offline; the pipeline YAML and the
-> Claude Code permission syntax have not been run against a live Azure DevOps organization by the author.
+> agent runtime have not been run against a live Azure DevOps organization or Foundry deployment by the author.
 > Start with `DRY_RUN=true` (the default the setup script writes).
 
 ## The process in one picture
@@ -50,7 +50,7 @@ The picture is generated: `pip install diagrams==0.24.4`, then `python docs/arch
 
 | Path | Purpose |
 |---|---|
-| `fabric/` | The runtime: Python scripts (standard library only), agent prompts and tool allowlists, pipeline templates, tests. |
+| `fabric/` | The runtime: Python scripts, agents built with Microsoft Agent Framework (Claude on Foundry as the model), their prompts and tool allowlists, pipeline templates, tests. |
 | `consumer-template/` | The three pipeline files and an `AGENTS.md` to copy into the repository you want agents to work on. |
 | `infra/` | Bicep for Microsoft Foundry with Claude deployments, one managed identity per role, monitoring, optional Key Vault, Grafana and budget. Plus deploy scripts. |
 | `docs/` | Setup guide, process, variable reference, security model. |
@@ -78,7 +78,8 @@ The picture is generated: `pip install diagrams==0.24.4`, then `python docs/arch
 - An Azure DevOps organization with Boards and Pipelines, and an Azure subscription.
 - Claude models on Microsoft Foundry. Availability depends on your subscription type and region: check the
   current Microsoft documentation before you start.
-- Python 3.9+ and Node.js on the pipeline agent (both are on Microsoft-hosted `ubuntu-latest`).
+- Python 3.12 on the pipeline agent (on Microsoft-hosted `ubuntu-latest`). Each run installs
+  `fabric/requirements.txt` (Microsoft Agent Framework, the Anthropic SDK, Azure Identity) pinned by hash.
 
 ## License
 

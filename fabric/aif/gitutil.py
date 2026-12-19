@@ -1,5 +1,6 @@
 """Git helpers. Credentials are passed through GIT_CONFIG_* environment variables, never on the command line."""
 import base64
+import hashlib
 import os
 import subprocess
 
@@ -8,12 +9,16 @@ class GitError(RuntimeError):
     pass
 
 
+# The runner's git never runs hooks or an fsmonitor, even if a command the agent ran planted one in .git/.
+SAFE = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"]
+
+
 def git(args, cwd, check=True, env=None):
     e = dict(os.environ)
     e["GIT_TERMINAL_PROMPT"] = "0"
     if env:
         e.update(env)
-    p = subprocess.run(["git"] + list(args), cwd=cwd, env=e, capture_output=True, text=True)
+    p = subprocess.run(["git"] + SAFE + list(args), cwd=cwd, env=e, capture_output=True, text=True)
     if check and p.returncode != 0:
         raise GitError(f"git {' '.join(args[:2])} failed: {p.stderr.strip()[:500]}")
     return p.stdout
@@ -72,7 +77,7 @@ def discard_changes(cwd):
 
 def commit_all(cwd, message, name="AI Fabric Bot", email="ai-fabric@users.noreply.local"):
     git(["add", "-A"], cwd)
-    if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=cwd).returncode == 0:
+    if subprocess.run(["git"] + SAFE + ["diff", "--cached", "--quiet"], cwd=cwd).returncode == 0:
         return False  # nothing staged
     git(["-c", f"user.name={name}", "-c", f"user.email={email}", "commit", "-q", "-m", message], cwd)
     return True
@@ -80,3 +85,20 @@ def commit_all(cwd, message, name="AI Fabric Bot", email="ai-fabric@users.norepl
 
 def push(cwd, branch, env=None):
     git(["push", "origin", f"HEAD:refs/heads/{branch}"], cwd, env=env)
+
+
+def git_dir_digest(cwd):
+    """Hash of .git/config, .git/info and .git/hooks. A command the agent runs could otherwise point the remote
+    at another host (the push token would follow) or plant a hook."""
+    h = hashlib.sha256()
+    base = os.path.join(cwd, ".git")
+    paths = ["config"]
+    for d in ("info", "hooks"):
+        if os.path.isdir(os.path.join(base, d)):
+            paths += [os.path.join(d, n) for n in sorted(os.listdir(os.path.join(base, d)))]
+    for rel in paths:
+        path = os.path.join(base, rel)
+        if os.path.isfile(path):
+            with open(path, "rb") as f:
+                h.update(rel.encode() + b"\0" + f.read())
+    return h.hexdigest()

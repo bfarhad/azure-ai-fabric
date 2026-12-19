@@ -17,7 +17,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl jq git make python3 python3-venv shellcheck xz-utils \
  && rm -rf /var/lib/apt/lists/*
 
-# Node (the Claude Code CLI installs with npm), Go and Bicep: tarballs or binaries, checked by sha256 or pinned.
+# Node and Go (the consumer repository's tests), Bicep: tarballs or binaries, checked by sha256 or pinned.
 RUN curl -fsSL -o /tmp/node.tar.xz "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" \
  && echo "${NODE_SHA256}  /tmp/node.tar.xz" | sha256sum -c - \
  && mkdir -p /usr/local/node && tar -xJf /tmp/node.tar.xz -C /usr/local/node --strip-components=1 && rm /tmp/node.tar.xz

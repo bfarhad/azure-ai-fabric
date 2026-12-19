@@ -57,14 +57,17 @@ The states must exist in your process template. Rename them here instead of rena
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `CLAUDE_PROVIDER` | `foundry` | `foundry` or `anthropic` (then supply Claude Code's own environment variables). |
 | `FOUNDRY_RESOURCE` | none | Foundry resource name (output of the infra deployment). |
 | `SONNET_DEPLOYMENT`, `OPUS_DEPLOYMENT`, `HAIKU_DEPLOYMENT` | none | Deployment names, one per model tier you use. |
 | `MODEL_GROOM`, `MODEL_SPEC`, `MODEL_IMPLEMENT`, `MODEL_REVIEW` | `sonnet`, `opus`, `sonnet`, `sonnet` | Tier per role. |
 | `MAX_TURNS_<ROLE>` | 12, 40, 80, 40 | Turn limit per run. |
 | `TIMEOUT_MINUTES_<ROLE>` | 15, 30, 45, 25 | Hard time limit per run. |
-| `AGENT_EXTRA_TOOLS_<ROLE>` | none | Extra Claude Code tool permissions, comma separated, for example `Bash(npm test:*)`. |
-| `CLAUDE_PASS_ENV` | none | Extra environment variable names the agent process may see. |
+| `MAX_TOKENS_<ROLE>` | 300000, 1000000, 3000000, 1000000 | Input plus output tokens per run (groom, spec, implement, review); the run stops when it is used up. |
+| `MAX_TOOL_CALLS` | `200` | Tool calls per run, experts included. |
+| `MAX_FILES_CHANGED` | `40` | Files one run may write or edit. |
+| `MAX_WRITE_BYTES` | `200000` | Largest file one write or edit may produce. |
+| `AGENT_EXTRA_TOOLS_<ROLE>` | none | Extra tools, comma separated, in the syntax of `fabric/agents/*.tools`: `Bash(npm test:*)` allows commands whose argv starts with `npm test`. |
+| `AGENT_PASS_ENV` | none | Extra environment variable names the agent's commands may see. Credentials (`SYSTEM_ACCESSTOKEN`, `GITHUB_TOKEN`, `ADO_*`, `AZURE_*`) are never passed, even if listed. |
 | `GUARD_DENY` | none | Extra path globs agents may never change. |
 
 ## Not variables
