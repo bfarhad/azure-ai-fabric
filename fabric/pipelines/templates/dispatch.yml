@@ -4,12 +4,18 @@ parameters:
   - name: vmImage
     type: string
     default: ubuntu-latest
+  - name: poolName
+    type: string
+    default: ''   # empty: Microsoft-hosted vmImage; set: a self-hosted pool, e.g. the Container Apps runner pool
 
 jobs:
   - job: dispatch
     displayName: Dispatch ready work items
     pool:
-      vmImage: ${{ parameters.vmImage }}
+      ${{ if eq(parameters.poolName, '') }}:
+        vmImage: ${{ parameters.vmImage }}
+      ${{ else }}:
+        name: ${{ parameters.poolName }}
     timeoutInMinutes: 10
     steps:
       - checkout: aifabric

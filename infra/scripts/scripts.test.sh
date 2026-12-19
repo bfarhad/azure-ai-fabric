@@ -12,12 +12,16 @@ jq -e --arg d "$(date -u +%Y-%m-01)" '
   .parameters.organizationName.value == "Acme Ltd" and .parameters.industry.value == "technology"
   and .parameters.adoOrganizationName.value == "acme" and .parameters.monthlyBudget.value == 300
   and .parameters.budgetContactEmails.value == ["a@x.io","b@x.io"] and .parameters.budgetStartDate.value == $d
-  and .parameters.tags.value.project == "openline"' "$tmp/p.json" >/dev/null || fail "parameters file"
+  and .parameters.tags.value.project == "openline" and .parameters.deployRunner.value == false and .parameters.runnerImage.value == ""' "$tmp/p.json" >/dev/null || fail "parameters file"
 
 # defaults: no budget, no federation, default tags
 (unset MONTHLY_BUDGET BUDGET_EMAILS TAGS ADO_ORG_ID ADO_ORG_NAME ADO_PROJECT
  "$here/params.sh" "$tmp/d.json"
  jq -e '.parameters.monthlyBudget.value == 0 and .parameters.budgetContactEmails.value == [] and .parameters.tags.value == {workload:"ai-fabric"}' "$tmp/d.json" >/dev/null) || fail "defaults"
+
+# the runner: DEPLOY_RUNNER is the pipeline boolean (True or False)
+(DEPLOY_RUNNER=True RUNNER_IMAGE=r.io/aif-runner@sha256:abc "$here/params.sh" "$tmp/r.json")
+jq -e '.parameters.deployRunner.value == true and .parameters.runnerImage.value == "r.io/aif-runner@sha256:abc"' "$tmp/r.json" >/dev/null || fail "runner parameters"
 
 # bad input is refused
 (MONTHLY_BUDGET=5 BUDGET_EMAILS= "$here/params.sh" "$tmp/x.json" 2>/dev/null) && fail "budget without emails accepted"
