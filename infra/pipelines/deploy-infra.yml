@@ -47,6 +47,9 @@ parameters:
   - name: runnerMaxExecutions # runner jobs at the same time; one self-hosted parallel job each
     type: number
     default: 2
+  - name: runnerLocation # region of the runner; empty: location. Use another region when Container Apps has no capacity there
+    type: string
+    default: ''
   - name: whatIfOnly
     type: boolean
     default: true
@@ -100,4 +103,5 @@ stages:
               WHAT_IF: ${{ parameters.whatIfOnly }}
               DEPLOY_RUNNER: ${{ parameters.deployRunner }}
               RUNNER_MAX_EXECUTIONS: ${{ parameters.runnerMaxExecutions }}
+              RUNNER_LOC: ${{ parameters.runnerLocation }}
               BUILD_ID: $(Build.BuildId)
