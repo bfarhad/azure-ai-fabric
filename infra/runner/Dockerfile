@@ -3,6 +3,8 @@
 FROM ubuntu:24.04
 
 ARG AGENT_VERSION=5.282.0
+# published in the release notes of github.com/microsoft/azure-pipelines-agent (vsts-agent-linux-x64)
+ARG AGENT_SHA256=d7a8f9cc0241dbd2d1b26b7ee225ca518fd07e62176aa04668ef1a90a9e41188
 ARG NODE_VERSION=22.24.0
 ARG NODE_SHA256=d97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2
 ARG GO_VERSION=1.27.5
@@ -33,7 +35,9 @@ RUN python3 -m venv /opt/az && /opt/az/bin/pip install --no-cache-dir "azure-cli
 # The agent runs as a non-root user; the dependency script needs root, so it runs before USER.
 RUN useradd --create-home --uid 1001 azp && mkdir /azp && chown azp /azp
 WORKDIR /azp
-RUN curl -fsSL "https://download.agent.dev.azure.com/agent/${AGENT_VERSION}/vsts-agent-linux-x64-${AGENT_VERSION}.tar.gz" | tar -xz \
+RUN curl -fsSL -o /tmp/agent.tgz "https://download.agent.dev.azure.com/agent/${AGENT_VERSION}/vsts-agent-linux-x64-${AGENT_VERSION}.tar.gz" \
+ && echo "${AGENT_SHA256}  /tmp/agent.tgz" | sha256sum -c - \
+ && tar -xzf /tmp/agent.tgz && rm /tmp/agent.tgz \
  && ./bin/installdependencies.sh
 COPY start.sh /azp/start.sh
 RUN chmod 0755 /azp/start.sh && chown -R azp /azp

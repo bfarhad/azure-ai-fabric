@@ -39,13 +39,14 @@ parameters:
   - name: tags                # JSON object; add project, environment, managed-by to filter in Cost Management
     type: string
     default: '{"workload":"ai-fabric"}'
-  # The runner (infra/runner.bicep): the registry first, then the image by digest. See docs/setup.md.
+  # Self-hosted runner on Container Apps jobs (infra/runner.bicep): the run deploys the registry, builds the image
+  # there, deploys the jobs with the image digest and starts the placeholder once. See docs/setup.md.
   - name: deployRunner
     type: boolean
     default: false
-  - name: runnerImage         # registry@sha256:... of infra/runner, empty: no runner job yet
-    type: string
-    default: ''
+  - name: runnerMaxExecutions # runner jobs at the same time; one self-hosted parallel job each
+    type: number
+    default: 2
   - name: whatIfOnly
     type: boolean
     default: true
@@ -75,6 +76,13 @@ stages:
                   az deployment group what-if -g "$RG" -n "$name" --template-file infra/main.bicep --parameters "@$params"
                 else
                   az deployment group create -g "$RG" -n "$name" --template-file infra/main.bicep --parameters "@$params" --output none
+                  if [ "$DEPLOY_RUNNER" = "True" ]; then
+                    image=$(infra/scripts/runner.sh image "$RG" "$name")
+                    RUNNER_IMAGE=$image infra/scripts/params.sh "$params"
+                    name="$name-runner"
+                    az deployment group create -g "$RG" -n "$name" --template-file infra/main.bicep --parameters "@$params" --output none
+                    infra/scripts/runner.sh placeholder "$RG" "$name"
+                  fi
                   infra/scripts/outputs.sh "$RG" "$name"
                 fi
             env:
@@ -91,5 +99,5 @@ stages:
               TAGS: ${{ parameters.tags }}
               WHAT_IF: ${{ parameters.whatIfOnly }}
               DEPLOY_RUNNER: ${{ parameters.deployRunner }}
-              RUNNER_IMAGE: ${{ parameters.runnerImage }}
+              RUNNER_MAX_EXECUTIONS: ${{ parameters.runnerMaxExecutions }}
               BUILD_ID: $(Build.BuildId)

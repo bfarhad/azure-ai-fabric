@@ -79,6 +79,10 @@ param deployRunner bool = false
 param runnerImage string = ''
 @description('Agent pool of the runner. Create the pool in Azure DevOps before the first run.')
 param runnerPoolName string = 'aif-agents'
+@description('Runner jobs at the same time. Each needs a self-hosted parallel job in Azure DevOps.')
+@minValue(1)
+@maxValue(10)
+param runnerMaxExecutions int = 2
 
 @description('Monthly budget in the billing currency; 0 disables the budget alert.')
 param monthlyBudget int = 0
@@ -307,6 +311,7 @@ module runner 'runner.bicep' = if (deployRunner && deployKeyVault) {
     adoOrganizationUrl: 'https://dev.azure.com/${adoOrganizationName}'
     runnerPoolName: runnerPoolName
     runnerImage: runnerImage
+    runnerMaxExecutions: runnerMaxExecutions
   }
 }
 
@@ -354,5 +359,7 @@ output identities array = [for (r, i) in roles: {
   clientId: identities[i].properties.clientId
   principalId: identities[i].properties.principalId
 }]
+output runnerRegistry string = runner.?outputs.registryName ?? ''
+output runnerPlaceholderJob string = runner.?outputs.placeholderJob ?? ''
 output tenantId string = subscription().tenantId
 output subscriptionId string = subscription().subscriptionId
