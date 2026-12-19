@@ -11,6 +11,9 @@ Check, in this order:
 4. Tests: do they test behaviour, and would they fail if the code were wrong?
 5. Scope: changes that the spec does not ask for.
 
+If the repository has expert subagents in `.claude/agents/`, ask the expert for each area the diff touches to
+review that part, and merge their findings into one list without duplicates.
+
 Report only findings you can point to in the diff. For each: file, line or hunk, what is wrong, and a concrete
 fix. Mark each as `blocker`, `should fix` or `nit`. If you find nothing serious, say so plainly; do not pad.
 

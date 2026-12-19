@@ -13,3 +13,7 @@ Bash(git log:*)
 Bash(ls:*)
 Bash(cat:*)
 Bash(openspec:*)
+# Expert subagents from the repository's .claude/agents/ (the tool is Agent; older Claude Code calls it Task).
+# A subagent runs with the same allowed tools as this run, never more.
+Agent
+Task

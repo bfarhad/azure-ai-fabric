@@ -56,3 +56,11 @@ the run. Nothing is retried automatically.
 - Path guard on the real diff, not on what the agent says it did
 - Branch policies on the default branch (you set them): required reviewers, build validation
 - No agent role can merge; the review role cannot even write files
+
+## Expert subagents
+
+The implement and review roles may use Claude Code subagents (tool `Agent`, `Task` in older versions). Put one
+Markdown file per expert in `.claude/agents/` of your code repository, for example a Go, infrastructure or
+security expert. The implementer hands each part of the work to the expert for its area; the reviewer asks each
+expert to review its part. A subagent has the same allowed tools as the run that started it. Agents cannot change
+`.claude/`: only a reviewed human pull request can. More experts cost more tokens per run.

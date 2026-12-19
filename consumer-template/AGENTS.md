@@ -28,6 +28,6 @@ All of build, test and lint must pass before you finish.
 
 ## Never
 
-- Edit pipelines, CI configuration, `.github/`, or anything under `.ai-fabric/`.
+- Edit pipelines, CI configuration, `.github/`, `.claude/`, `CLAUDE.md`, `AGENTS.md`, or anything under `.ai-fabric/`.
 - Commit secrets, keys or tokens.
 - Run git commands that change history or talk to a remote. The runner does the commit and push.
