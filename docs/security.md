@@ -5,7 +5,7 @@
 | Threat | Mitigation |
 |---|---|
 | Prompt injection through a work item, comment or file | Task data is passed as a labelled data block; the agent has no credentials to misuse; the diff is checked by code, not by the model; humans merge. |
-| Agent edits pipelines to grant itself more power | Path guard rejects changes to pipeline files, CI folders and `.ai-fabric/`. Protect the default branch with required review. |
+| Agent edits pipelines to grant itself more power | Path guard rejects changes to pipeline files, CI folders, `.ai-fabric/`, and the agent rules (`.claude/`, `CLAUDE.md`, `AGENTS.md`), so an agent cannot rewrite the prompts or the expert subagents of later runs. Protect the default branch with required review. |
 | Credential theft from the environment | The agent process gets a scrubbed environment: no `SYSTEM_ACCESSTOKEN`, `GITHUB_TOKEN` or PAT. Only the runner pushes. |
 | Over-privileged identity | One managed identity per role; only *Foundry User* on the Foundry account; no stored keys (federated credentials; local key auth disabled by default). |
 | Runaway cost | Concurrency cap, spec-queue cap, turn and time limits, optional budget alert. |

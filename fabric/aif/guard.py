@@ -12,6 +12,10 @@ DEFAULT_DENY = [
     "azure-pipelines*.yml",
     "azure-pipelines*.yaml",
     ".ai-fabric/**",
+    # agent rules and expert subagents: an agent that rewrites them would steer every later run
+    ".claude/**",
+    "**/CLAUDE.md",
+    "**/AGENTS.md",
     "**/ai-fabric*.yml",
     "**/ai-fabric*.yaml",
     "**/.env",

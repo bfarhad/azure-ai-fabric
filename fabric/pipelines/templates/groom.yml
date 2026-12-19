@@ -11,7 +11,7 @@ parameters:
     default: aif-groom
   - name: claudeCodeVersion
     type: string
-    default: latest
+    default: 2.1.353   # pinned: a new Claude Code release can change tool names and flags; raise it in a reviewed change
 
 jobs:
   - job: groom

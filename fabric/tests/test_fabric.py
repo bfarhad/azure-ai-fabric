@@ -14,7 +14,8 @@ from scripts import dispatch  # noqa: E402
 class GuardTests(unittest.TestCase):
     def test_protected_paths_are_denied(self):
         for p in [".github/workflows/x.yml", "azure-pipelines.yml", "azure-pipelines-ci.yml", ".ai-fabric/a",
-                  "sub/.env", "keys/server.pem", ".azure-pipelines/build.yml"]:
+                  "sub/.env", "keys/server.pem", ".azure-pipelines/build.yml",
+                  ".claude/agents/go-expert.md", ".claude/settings.json", "CLAUDE.md", "src/CLAUDE.md", "AGENTS.md"]:
             self.assertTrue(guard.check([p], deny=guard.DEFAULT_DENY), p)
 
     def test_normal_paths_pass(self):
