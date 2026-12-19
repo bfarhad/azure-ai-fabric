@@ -84,6 +84,9 @@ param runnerPoolName string = 'aif-agents'
 @maxValue(10)
 param runnerMaxExecutions int = 2
 
+@description('Region of the runner (registry, identity, Container Apps environment). Empty: same as location. Set another region when Container Apps has no capacity in location.')
+param runnerLocation string = ''
+
 @description('Monthly budget in the billing currency; 0 disables the budget alert.')
 param monthlyBudget int = 0
 
@@ -311,7 +314,7 @@ module runner 'runner.bicep' = if (deployRunner && deployKeyVault) {
   name: 'runner'
   params: {
     prefix: prefix
-    location: location
+    location: empty(runnerLocation) ? location : runnerLocation
     tags: tags
     logsName: logs.name
     vaultName: vault.name
