@@ -32,6 +32,20 @@ pipeline files and one variable group to your repository. Nothing else in your r
 
 Details: [docs/process.md](docs/process.md).
 
+## Architecture
+
+![AI fabric architecture](docs/architecture/ai-fabric.png)
+
+Azure Boards holds the work. Three pipelines in your repository use the templates of this repository: the
+dispatcher claims ready items and queues one agent run per item, the groomer cleans the backlog. Each run starts
+a fresh agent container on the self-hosted pool `aif-agents` (Container Apps Jobs, scaled from zero by KEDA)
+and runs Claude Code on Microsoft Foundry with the managed identity of its role. The runner, not the agent,
+checks the diff against the path guard, pushes the branch and opens the pull request. You approve the spec and
+merge. With no self-hosted pool, the same templates run on Microsoft-hosted agents.
+
+The picture is generated: `pip install diagrams==0.24.4`, then `python docs/architecture/architecture.py`
+(needs Graphviz).
+
 ## What is in this repository
 
 | Path | Purpose |

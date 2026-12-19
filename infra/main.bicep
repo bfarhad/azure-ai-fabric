@@ -73,6 +73,13 @@ param serviceConnectionNames object = {
 param deployKeyVault bool = true
 param deployGrafana bool = false
 
+@description('Self-hosted Azure DevOps runner as Container Apps jobs (infra/runner.bicep). Needs deployKeyVault and adoOrganizationName.')
+param deployRunner bool = false
+@description('Runner image by digest, after az acr build of infra/runner. Empty: the registry only, no job yet.')
+param runnerImage string = ''
+@description('Agent pool of the runner. Create the pool in Azure DevOps before the first run.')
+param runnerPoolName string = 'aif-agents'
+
 @description('Monthly budget in the billing currency; 0 disables the budget alert.')
 param monthlyBudget int = 0
 
@@ -169,6 +176,8 @@ resource deployments 'Microsoft.CognitiveServices/accounts/deployments@2025-10-0
       name: m.model
       version: m.version
     }
+    // Anthropic models require it; the published Bicep type does not list it yet.
+    #disable-next-line BCP037
     modelProviderData: {
       organizationName: organizationName
       countryCode: countryCode
@@ -283,6 +292,21 @@ resource grafanaReader 'Microsoft.Authorization/roleAssignments@2022-04-01' = if
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', monitoringReaderRoleId)
     principalId: grafana.?identity.principalId ?? ''
     principalType: 'ServicePrincipal'
+  }
+}
+
+// ---------------------------------------------------------------- self-hosted runner (optional)
+module runner 'runner.bicep' = if (deployRunner && deployKeyVault) {
+  name: 'runner'
+  params: {
+    prefix: prefix
+    location: location
+    tags: tags
+    logsName: logs.name
+    vaultName: vault.name
+    adoOrganizationUrl: 'https://dev.azure.com/${adoOrganizationName}'
+    runnerPoolName: runnerPoolName
+    runnerImage: runnerImage
   }
 }
 

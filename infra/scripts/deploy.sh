@@ -12,10 +12,7 @@ PARAMS="${3:-$HERE/../main.bicepparam}"
 [ -f "$PARAMS" ] || { echo "Parameters file not found: $PARAMS (copy main.example.bicepparam to main.bicepparam)"; exit 1; }
 
 echo "Registering resource providers (no-op if already registered)"
-for ns in Microsoft.CognitiveServices Microsoft.SaaS Microsoft.ManagedIdentity Microsoft.OperationalInsights \
-          Microsoft.Insights Microsoft.KeyVault Microsoft.Dashboard Microsoft.Consumption; do
-  az provider register --namespace "$ns" --only-show-errors >/dev/null
-done
+"$HERE/providers.sh"
 
 az group create --name "$RG" --location "$LOCATION" --only-show-errors >/dev/null
 

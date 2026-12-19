@@ -4,6 +4,9 @@ parameters:
   - name: vmImage
     type: string
     default: ubuntu-latest
+  - name: poolName
+    type: string
+    default: ''   # empty: Microsoft-hosted vmImage; set: a self-hosted pool, e.g. the Container Apps runner pool
   # Name of the Azure Resource Manager service connection (workload identity federation) whose identity
   # holds the "Foundry User" role. Must be a literal: Azure Pipelines does not allow variables here.
   - name: serviceConnection
@@ -14,7 +17,10 @@ jobs:
   - job: groom
     displayName: Groom the backlog
     pool:
-      vmImage: ${{ parameters.vmImage }}
+      ${{ if eq(parameters.poolName, '') }}:
+        vmImage: ${{ parameters.vmImage }}
+      ${{ else }}:
+        name: ${{ parameters.poolName }}
     timeoutInMinutes: 30
     steps:
       - checkout: self

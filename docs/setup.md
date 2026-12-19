@@ -21,6 +21,12 @@ The template creates a Foundry account and project, Claude deployments, a manage
 Grafana and a budget. Check the model names and versions in `main.bicep` against the Foundry model catalog
 before you deploy; they change over time.
 
+Or deploy from Azure DevOps: create a pipeline from `infra/pipelines/deploy-infra.yml` and run it with
+`whatIfOnly` true first. Parameters: `serviceConnection` (default `aif-infra`, Owner on the subscription),
+`resourceGroup`, `location`, `organizationName`, `countryCode`, `industry`, the three `ado*` values below,
+`monthlyBudget` with `budgetContactEmails` (comma separated), and `tags` (a JSON object, for Cost Management
+filters). A real run prints the values for the variable group (`infra/scripts/outputs.sh`).
+
 To create the federated credentials in the same deployment, also set `adoOrganizationId`,
 `adoOrganizationName` and `adoProjectName` in the parameters file. Otherwise add them by hand in step 2.
 
@@ -79,6 +85,40 @@ npx @fission-ai/openspec init     # in your code repository
 Create a Backlog item with a clear goal and acceptance criteria. Run `ai-fabric-groom` manually. With
 `DRY_RUN=true` the log shows what would be written. When you are happy, set `DRY_RUN=false`, then move the
 item to *Spec needed* yourself and run `ai-fabric-dispatch`.
+
+## Self-hosted runner on Container Apps Jobs (optional)
+
+Microsoft-hosted agents wait when the hosted parallel job is busy, and the agent VM of openline is for another
+workload. The runner in [infra/runner](runner/) is a container that Container Apps starts per queued job. KEDA
+counts the queue of the pool, up to `runnerMaxExecutions` (default 3) at once, and scales to zero when it is empty.
+
+Prerequisites: the infrastructure of step 1 with `deployKeyVault` true and `adoOrganizationName` set.
+
+1. In Azure DevOps, create the agent pool `aif-agents` (Organization settings, Agent pools, Add pool, self-hosted).
+2. Create a personal access token with scope **Agent Pools: read and manage**. Add it to the fabric Key Vault as the
+   secret `azp-token` (Key Vault, Secrets, Generate/Import). Keep it: KEDA reads the queue with it and every runner
+   registers with it. Rotate it by adding a new version of the secret and revoking the old token.
+3. Deploy the registry and the environment: run the infrastructure pipeline (`deploy-infra.yml`) with `deployRunner`
+   = true and an empty `runnerImage`. No runner job is created yet, because the image does not exist.
+4. Build the image in the registry (`<registry>` is the one `az acr list -g <rg> --query "[0].name" -o tsv` shows):
+   ```bash
+   az acr build -r <registry> -t aif-runner:0.1.0 infra/runner
+   az acr repository show -n <registry> --image aif-runner:0.1.0 --query digest -o tsv
+   ```
+5. Deploy again (the same pipeline) with `deployRunner` = true and `runnerImage` = `<registry>.azurecr.io/aif-runner@sha256:<digest>`.
+   The runner pins the image by digest, never by a tag.
+6. Start the placeholder job once (`az containerapp job start -g <rg> -n aif-runner-placeholder`, or Start in the
+   portal). It registers one agent in `aif-agents`, so the pool can be picked in YAML. The placeholder never runs jobs.
+7. Point the consumer pipelines at the pool by adding `poolName: aif-agents` to each `template:` call in
+   `ai-fabric-dispatch.yml`, `ai-fabric-groom.yml` and `ai-fabric-agent.yml`.
+
+Limits and cost:
+
+- Each concurrent run needs a **self-hosted parallel job** in the organization (Organization settings, Parallel jobs).
+  Without it, runs wait in the queue.
+- The runner has no Docker daemon. Tests that start containers cannot run in it.
+- You pay for the vCPU and memory of each job run (2 vCPU and 4 GiB, up to 1 hour each) and for the registry (Basic
+  tier). Idle time with zero jobs costs no compute; check the current prices in the Azure pricing calculator.
 
 ## Terraform instead of Bicep
 

@@ -1,9 +1,13 @@
 # Deploys infra/main.bicep. Create a pipeline from this file in the repository that holds the fabric infra.
-# The service connection needs Owner (or Contributor plus User Access Administrator) on the resource group.
+# The service connection needs Owner (or Contributor plus User Access Administrator) on the subscription:
+# the run creates the resource group and role assignments.
 trigger: none
 pr: none
 
 parameters:
+  - name: serviceConnection   # literal name of an Azure Resource Manager service connection
+    type: string
+    default: aif-infra
   - name: resourceGroup
     type: string
   - name: location
@@ -13,6 +17,35 @@ parameters:
     type: string
   - name: countryCode
     type: string
+  - name: industry
+    type: string
+    default: technology
+  # The three below create the federated credentials of the role identities. Empty: add them by hand.
+  - name: adoOrganizationId
+    type: string
+    default: ''
+  - name: adoOrganizationName
+    type: string
+    default: ''
+  - name: adoProjectName
+    type: string
+    default: ''
+  - name: monthlyBudget       # 0: no budget
+    type: number
+    default: 0
+  - name: budgetContactEmails # comma separated
+    type: string
+    default: ''
+  - name: tags                # JSON object; add project, environment, managed-by to filter in Cost Management
+    type: string
+    default: '{"workload":"ai-fabric"}'
+  # The runner (infra/runner.bicep): the registry first, then the image by digest. See docs/setup.md.
+  - name: deployRunner
+    type: boolean
+    default: false
+  - name: runnerImage         # registry@sha256:... of infra/runner, empty: no runner job yet
+    type: string
+    default: ''
   - name: whatIfOnly
     type: boolean
     default: true
@@ -28,19 +61,35 @@ stages:
           - task: AzureCLI@2
             displayName: ${{ iif(parameters.whatIfOnly, 'What-if', 'Deploy') }} infrastructure
             inputs:
-              azureSubscription: aif-infra   # literal name of an Azure Resource Manager service connection
+              azureSubscription: ${{ parameters.serviceConnection }}
               scriptType: bash
               scriptLocation: inlineScript
               inlineScript: |
                 set -euo pipefail
+                infra/scripts/providers.sh
                 az group create -n "$RG" -l "$LOC" --only-show-errors >/dev/null
-                mode=create; [ "$WHAT_IF" = "True" ] && mode=what-if
-                az deployment group "$mode" -g "$RG" \
-                  --template-file infra/main.bicep \
-                  --parameters organizationName="$ORG_NAME" countryCode="$COUNTRY"
+                params=$(mktemp); trap 'rm -f "$params"' EXIT
+                infra/scripts/params.sh "$params"
+                name="ai-fabric-$BUILD_ID"
+                if [ "$WHAT_IF" = "True" ]; then
+                  az deployment group what-if -g "$RG" -n "$name" --template-file infra/main.bicep --parameters "@$params"
+                else
+                  az deployment group create -g "$RG" -n "$name" --template-file infra/main.bicep --parameters "@$params" --output none
+                  infra/scripts/outputs.sh "$RG" "$name"
+                fi
             env:
               RG: ${{ parameters.resourceGroup }}
               LOC: ${{ parameters.location }}
               ORG_NAME: ${{ parameters.organizationName }}
               COUNTRY: ${{ parameters.countryCode }}
+              INDUSTRY: ${{ parameters.industry }}
+              ADO_ORG_ID: ${{ parameters.adoOrganizationId }}
+              ADO_ORG_NAME: ${{ parameters.adoOrganizationName }}
+              ADO_PROJECT: ${{ parameters.adoProjectName }}
+              MONTHLY_BUDGET: ${{ parameters.monthlyBudget }}
+              BUDGET_EMAILS: ${{ parameters.budgetContactEmails }}
+              TAGS: ${{ parameters.tags }}
               WHAT_IF: ${{ parameters.whatIfOnly }}
+              DEPLOY_RUNNER: ${{ parameters.deployRunner }}
+              RUNNER_IMAGE: ${{ parameters.runnerImage }}
+              BUILD_ID: $(Build.BuildId)
