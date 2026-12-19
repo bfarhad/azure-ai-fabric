@@ -14,11 +14,10 @@ param adoOrganizationUrl string
 param runnerPoolName string
 @description('Empty: no runner job yet (the first deployment creates the registry; then az acr build and deploy again with the digest).')
 param runnerImage string = ''
-@minValue(1)
-@maxValue(10)
-param runnerMaxExecutions int = 3
+param runnerMaxExecutions int
 
 var suffix = uniqueString(resourceGroup().id)
+var placeholderName = '${prefix}-runner-placeholder'
 var acrPullRoleId = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
 var keyVaultSecretsUserRoleId = '4633458b-17de-408a-b874-0445c86b69e6'
 
@@ -99,7 +98,7 @@ var agentEnv = [
 
 // Placeholder: registers one agent so the pool exists and can be picked in YAML. Start it once by hand.
 resource placeholder 'Microsoft.App/jobs@2024-03-01' = if (!empty(runnerImage)) {
-  name: '${prefix}-runner-placeholder'
+  name: placeholderName
   location: location
   tags: tags
   identity: {
@@ -125,7 +124,7 @@ resource placeholder 'Microsoft.App/jobs@2024-03-01' = if (!empty(runnerImage)) 
         name: 'runner'
         image: runnerImage
         resources: { cpu: json('0.5'), memory: '1Gi' }
-        env: concat(agentEnv, [ { name: 'AZP_PLACEHOLDER', value: '1' }, { name: 'AZP_AGENT_NAME', value: '${prefix}-runner-placeholder' } ])
+        env: concat(agentEnv, [ { name: 'AZP_PLACEHOLDER', value: '1' }, { name: 'AZP_AGENT_NAME', value: placeholderName } ])
       } ]
     }
   }
@@ -180,5 +179,5 @@ resource runner 'Microsoft.App/jobs@2024-03-01' = if (!empty(runnerImage)) {
   }
 }
 
-output registryLoginServer string = registry.properties.loginServer
-output identityId string = identity.id
+output registryName string = registry.name
+output placeholderJob string = placeholderName
