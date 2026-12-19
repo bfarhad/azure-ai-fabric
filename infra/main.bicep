@@ -170,6 +170,10 @@ resource project 'Microsoft.CognitiveServices/accounts/projects@2025-10-01-previ
 resource deployments 'Microsoft.CognitiveServices/accounts/deployments@2025-10-01-preview' = [for m in models: {
   parent: foundry
   name: m.name
+  // The account accepts one operation at a time: wait for the project before the first deployment.
+  dependsOn: [
+    project
+  ]
   sku: {
     name: 'GlobalStandard'
     capacity: m.capacity
@@ -193,6 +197,9 @@ resource deployments 'Microsoft.CognitiveServices/accounts/deployments@2025-10-0
 resource foundryDiag 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
   name: 'to-log-analytics'
   scope: foundry
+  dependsOn: [
+    deployments
+  ]
   properties: {
     workspaceId: logs.id
     logs: [
