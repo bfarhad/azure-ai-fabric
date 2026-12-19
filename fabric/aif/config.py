@@ -7,6 +7,9 @@ what Azure Pipelines passes when a variable does not exist.
 import os
 from dataclasses import dataclass, field
 
+# Input plus output tokens per run. Every turn resends the conversation, so input dominates.
+DEFAULT_MAX_TOKENS = {"groom": 300_000, "spec": 1_000_000, "implement": 3_000_000, "review": 1_000_000}
+
 DEFAULT_STATES = {
     "backlog": "Backlog",
     "spec_needed": "Spec needed",
@@ -105,8 +108,6 @@ class Config:
     child_type: str = "Task"
     # agents
     fabric_dir: str = ""
-    claude_bin: str = "claude"
-    claude_provider: str = "foundry"
     foundry_resource: str = ""
     sonnet_deployment: str = ""
     opus_deployment: str = ""
@@ -114,6 +115,11 @@ class Config:
     models: dict = field(default_factory=lambda: {"groom": "sonnet", "spec": "opus", "implement": "sonnet", "review": "sonnet"})
     max_turns: dict = field(default_factory=lambda: {"groom": 12, "spec": 40, "implement": 80, "review": 40})
     timeout_minutes: dict = field(default_factory=lambda: {"groom": 15, "spec": 30, "implement": 45, "review": 25})
+    max_tokens: dict = field(default_factory=lambda: dict(DEFAULT_MAX_TOKENS))
+    max_tool_calls: int = 200
+    max_files: int = 40
+    max_write_bytes: int = 200_000
+    pass_env: list = field(default_factory=list)
     guard_deny: list = field(default_factory=list)
     artifact_dir: str = ""
 
@@ -127,6 +133,7 @@ def load():
     models = {r: _get("MODEL_" + r.upper(), d) for r, d in {"groom": "sonnet", "spec": "opus", "implement": "sonnet", "review": "sonnet"}.items()}
     turns = {r: _int("MAX_TURNS_" + r.upper(), d) for r, d in {"groom": 12, "spec": 40, "implement": 80, "review": 40}.items()}
     mins = {r: _int("TIMEOUT_MINUTES_" + r.upper(), d) for r, d in {"groom": 15, "spec": 30, "implement": 45, "review": 25}.items()}
+    tokens = {r: _int("MAX_TOKENS_" + r.upper(), d) for r, d in DEFAULT_MAX_TOKENS.items()}
     c = Config(
         org_url=org,
         project=_get("ADO_PROJECT") or _get("SYSTEM_TEAMPROJECT"),
@@ -159,8 +166,6 @@ def load():
         groom_set_priority=_bool("GROOM_SET_PRIORITY", False),
         child_type=_get("CHILD_WORK_ITEM_TYPE", "Task"),
         fabric_dir=_get("FABRIC_DIR"),
-        claude_bin=_get("CLAUDE_BIN", "claude"),
-        claude_provider=_get("CLAUDE_PROVIDER", "foundry").lower(),
         foundry_resource=_get("FOUNDRY_RESOURCE"),
         sonnet_deployment=_get("SONNET_DEPLOYMENT"),
         opus_deployment=_get("OPUS_DEPLOYMENT"),
@@ -168,6 +173,11 @@ def load():
         models=models,
         max_turns=turns,
         timeout_minutes=mins,
+        max_tokens=tokens,
+        max_tool_calls=_int("MAX_TOOL_CALLS", 200),
+        max_files=_int("MAX_FILES_CHANGED", 40),
+        max_write_bytes=_int("MAX_WRITE_BYTES", 200_000),
+        pass_env=_list("AGENT_PASS_ENV", []),
         guard_deny=_list("GUARD_DENY", []),
         artifact_dir=_get("BUILD_ARTIFACTSTAGINGDIRECTORY") or _get("ARTIFACT_DIR"),
     )

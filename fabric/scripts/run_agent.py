@@ -13,7 +13,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from aif import ado as adomod, claude, config, gitutil, guard, log, prompts, scm, textutil  # noqa: E402
+from aif import ado as adomod, agent, config, gitutil, guard, log, prompts, scm, textutil  # noqa: E402
 
 SPEC_ALLOW = ["openspec/**"]
 
@@ -27,10 +27,10 @@ def branch_for(role, wid, title):
     return f"{prefix}/{wid}-{textutil.slug(title)}"
 
 
-def pr_body(cfg, wid, role, summary, cost):
+def pr_body(cfg, wid, role, summary, res):
     return (f"AB#{wid}\n\n{summary}\n\n---\n"
             f"Opened by the AI fabric ({role} role). A human must review and merge this pull request.\n"
-            f"Model cost for this run: ${cost:.2f}")
+            f"Model tokens for this run: {res.input_tokens} in, {res.output_tokens} out; {res.tool_calls} tool calls")
 
 
 def prepare_branch(cfg, scm_, branch, role):
@@ -54,7 +54,11 @@ def run_edit_role(cfg, ado, scm_, role, item):
            "reviewer_feedback": feedback}
     if cfg.repo_dir and os.path.exists(os.path.join(cfg.repo_dir, "openspec", "changes", change_id(wid))):
         ctx["spec_exists"] = True
-    res = claude.run_claude(cfg, role, prompts.render(cfg, role, **ctx), cfg.repo_dir, prompts.load_tools(cfg, role))
+    allow = SPEC_ALLOW if role == "spec" else None
+    git_before = gitutil.git_dir_digest(cfg.repo_dir)
+    res = agent.run(cfg, role, *prompts.parts(cfg, role, **ctx), cfg.repo_dir, prompts.load_tools(cfg, role), allow=allow)
+    if gitutil.git_dir_digest(cfg.repo_dir) != git_before:
+        raise RuntimeError("the git configuration or hooks changed during the agent run; nothing is pushed")
     if not res.ok:
         raise RuntimeError(res.reason)
 
@@ -62,7 +66,6 @@ def run_edit_role(cfg, ado, scm_, role, item):
     if not changed:
         raise RuntimeError("the agent finished without changing any files")
     deny = guard.DEFAULT_DENY + cfg.guard_deny
-    allow = SPEC_ALLOW if role == "spec" else None
     problems = guard.check(changed, allow=allow, deny=deny)
     if problems:
         gitutil.discard_changes(cfg.repo_dir)
@@ -75,7 +78,7 @@ def run_edit_role(cfg, ado, scm_, role, item):
     else:
         scm_.push(cfg.repo_dir, branch)
     summary = textutil.truncate(res.text, 3500)
-    pr = existing_pr or scm_.create_pr(branch, cfg.default_branch, f"{msg}", pr_body(cfg, wid, role, summary, res.cost_usd), wid)
+    pr = existing_pr or scm_.create_pr(branch, cfg.default_branch, f"{msg}", pr_body(cfg, wid, role, summary, res), wid)
     if existing_pr:
         scm_.comment_pr(existing_pr, f"The implementer pushed updates.\n\n{summary}")
     target = cfg.states["spec_review"] if role == "spec" else cfg.states["pr_review"]
@@ -97,7 +100,10 @@ def run_review(cfg, ado, scm_, item):
     diff = gitutil.git(["diff", f"{base}...{head}"], cfg.repo_dir)
     ctx = {"work_item": prompts.work_item_view(item), "change_id": change_id(wid),
            "diff": textutil.truncate(diff, 120000), "pull_request": {"id": pr["id"], "title": pr["title"]}}
-    res = claude.run_claude(cfg, "review", prompts.render(cfg, "review", **ctx), cfg.repo_dir, prompts.load_tools(cfg, "review"))
+    git_before = gitutil.git_dir_digest(cfg.repo_dir)
+    res = agent.run(cfg, "review", *prompts.parts(cfg, "review", **ctx), cfg.repo_dir, prompts.load_tools(cfg, "review"))
+    if gitutil.git_dir_digest(cfg.repo_dir) != git_before:
+        raise RuntimeError("the git configuration or hooks changed during the review run")
     if not res.ok:
         raise RuntimeError(res.reason)
     if gitutil.changed_files(cfg.repo_dir):

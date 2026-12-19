@@ -7,7 +7,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from aif import ado, claude, config, gitutil, guard, http, textutil  # noqa: E402
+from aif import ado, config, gitutil, guard, http, textutil, tools  # noqa: E402
 from scripts import dispatch  # noqa: E402
 
 
@@ -111,19 +111,16 @@ class DispatchTests(unittest.TestCase):
         self.assertIn("[System.State] = 'PR review'", q)
 
 
-class ClaudeEnvTests(unittest.TestCase):
+class CommandEnvTests(unittest.TestCase):
     def test_secrets_are_scrubbed(self):
         base = {"PATH": "/bin", "SYSTEM_ACCESSTOKEN": "s", "GITHUB_TOKEN": "g", "ADO_PAT": "p",
-                "ANTHROPIC_FOUNDRY_API_KEY": "k", "AZURE_CONFIG_DIR": "/c"}
-        cfg = config.Config(foundry_resource="res", sonnet_deployment="son")
-        env = claude.build_env(cfg, "spec", base)
-        self.assertNotIn("SYSTEM_ACCESSTOKEN", env)
-        self.assertNotIn("GITHUB_TOKEN", env)
-        self.assertNotIn("ADO_PAT", env)
-        self.assertEqual(env["CLAUDE_CODE_USE_FOUNDRY"], "1")
-        self.assertEqual(env["ANTHROPIC_FOUNDRY_RESOURCE"], "res")
-        self.assertEqual(env["ANTHROPIC_DEFAULT_SONNET_MODEL"], "son")
-        self.assertEqual(env["AZURE_CONFIG_DIR"], "/c")
+                "AZURE_CONFIG_DIR": "/c", "AZURE_CLIENT_ID": "x", "GOFLAGS": "-mod=mod", "HOME": "/home/agent"}
+        env = tools.scrubbed_env("/tmp/h", extra=["AZURE_CONFIG_DIR", "MY_VAR"], base=dict(base, MY_VAR="1"))
+        for k in ("SYSTEM_ACCESSTOKEN", "GITHUB_TOKEN", "ADO_PAT", "AZURE_CONFIG_DIR", "AZURE_CLIENT_ID"):
+            self.assertNotIn(k, env)  # AGENT_PASS_ENV cannot bring back a credential either
+        self.assertEqual(env["HOME"], "/tmp/h")
+        self.assertEqual(env["GOFLAGS"], "-mod=mod")
+        self.assertEqual(env["MY_VAR"], "1")
 
 
 class GitTests(unittest.TestCase):

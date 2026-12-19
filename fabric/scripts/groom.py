@@ -12,7 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from aif import ado as adomod, claude, config, log, prompts, textutil  # noqa: E402
+from aif import ado as adomod, agent, config, log, prompts, textutil  # noqa: E402
 
 VERDICTS = {"ready", "needs_info", "too_big", "duplicate", "stale"}
 
@@ -37,9 +37,8 @@ def spec_queue_size(cfg, ado):
 
 def judge(cfg, items, titles_context):
     views = [prompts.work_item_view(i) for i in items]
-    text = prompts.render(cfg, "groom", items=views, other_open_titles=titles_context)
-    tools = prompts.load_tools(cfg, "groom")
-    res = claude.run_claude(cfg, "groom", text, cfg.repo_dir, tools)
+    instructions, task = prompts.parts(cfg, "groom", items=views, other_open_titles=titles_context)
+    res = agent.run(cfg, "groom", instructions, task, cfg.repo_dir, prompts.load_tools(cfg, "groom"))
     if not res.ok:
         raise RuntimeError(res.reason)
     data = textutil.extract_json(res.text)

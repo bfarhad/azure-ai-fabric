@@ -1,11 +1,11 @@
-# Read-only reviewer.
+# Read-only reviewer: no write or edit tool, commands only from the list below.
 Read
 Grep
 Glob
 Bash(git diff:*)
 Bash(git log:*)
 Bash(git show:*)
-# Expert subagents from the repository's .claude/agents/ (the tool is Agent; older Claude Code calls it Task).
-# A subagent runs with the same allowed tools as this run, never more.
+# Expert subagents from the repository's .claude/agents/ (Task is the older name).
+# An expert gets this run's tools cut down to its own list, never more.
 Agent
 Task
