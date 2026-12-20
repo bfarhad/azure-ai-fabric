@@ -20,8 +20,8 @@ EXPERT_TOOLS = {"Agent", "Task"}
 # Per model reply. Without it the Anthropic client sends 1024, which cuts a write_file call in half.
 REPLY_MAX_TOKENS = 16000  # non-streaming calls: the SDK refuses values above about 21k
 # A 429 from the per-minute token limit needs up to 60 s. The SDK default of 2 retries waits about 1.5 s;
-# 10 retries back off for about a minute, or follow retry-after when the service sends it.
-RATE_LIMIT_RETRIES = 10
+# 12 retries back off for 54-72 s in total (0.5 s doubling to 8 s, with jitter), or follow retry-after.
+RATE_LIMIT_RETRIES = 12
 
 
 @dataclass
