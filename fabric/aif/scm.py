@@ -24,7 +24,8 @@ class Scm:
     def create_pr(self, branch, base, title, body, wid):
         raise NotImplementedError
 
-    def find_pr(self, wid):
+    def find_pr(self, wid, merged=False):
+        """The newest open pull request for the work item, or with merged=True the newest merged one."""
         raise NotImplementedError
 
     def pr_comments(self, pr, limit=20):
@@ -76,8 +77,9 @@ class AzureRepos(Scm):
         })
         return self._pr(r)
 
-    def find_pr(self, wid):
-        r = http.request("GET", f"{self._base()}/pullrequests?searchCriteria.status=active&$top=100&api-version=7.1",
+    def find_pr(self, wid, merged=False):
+        status = "completed" if merged else "active"
+        r = http.request("GET", f"{self._base()}/pullrequests?searchCriteria.status={status}&$top=100&api-version=7.1",
                          self.ado.headers()) or {}
         hits = [p for p in r.get("value", []) if _pr_matches(wid, p.get("title"), p.get("description"))]
         if not hits:
@@ -129,9 +131,11 @@ class GitHub(Scm):
                          {"title": title, "head": branch, "base": base, "body": body[:60000]})
         return self._pr(r)
 
-    def find_pr(self, wid):
-        r = http.request("GET", f"{self.cfg.github_api}/repos/{self._repo()}/pulls?state=open&per_page=100", self._h()) or []
-        hits = [p for p in r if _pr_matches(wid, p.get("title"), p.get("body"))]
+    def find_pr(self, wid, merged=False):
+        state = "closed" if merged else "open"
+        r = http.request("GET", f"{self.cfg.github_api}/repos/{self._repo()}/pulls?state={state}&per_page=100",
+                         self._h()) or []
+        hits = [p for p in r if _pr_matches(wid, p.get("title"), p.get("body")) and (not merged or p.get("merged_at"))]
         if not hits:
             return None
         hits.sort(key=lambda p: p.get("created_at", ""), reverse=True)

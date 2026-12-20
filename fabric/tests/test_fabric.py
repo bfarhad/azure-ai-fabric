@@ -8,7 +8,7 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from aif import ado, config, gitutil, guard, http, log, textutil, tools  # noqa: E402
-from scripts import dispatch  # noqa: E402
+from scripts import dispatch, run_agent  # noqa: E402
 
 
 class GuardTests(unittest.TestCase):
@@ -142,6 +142,26 @@ class DispatchTests(unittest.TestCase):
                 mock.patch.object(dispatch.adomod, "Ado", return_value=fake):
             dispatch.main()
         fake.queue_pipeline.assert_not_called()
+
+
+class ReviewMergedTests(unittest.TestCase):
+    def test_review_of_an_already_merged_pr_marks_the_item_merged(self):
+        cfg, ado_ = config.Config(), mock.Mock()
+        scm_ = mock.Mock()
+        scm_.find_pr.side_effect = lambda wid, merged=False: {"url": "https://example.invalid/pr/1"} if merged else None
+        url = run_agent.run_review(cfg, ado_, scm_, {"id": 5, "fields": {}})
+        self.assertEqual(url, "https://example.invalid/pr/1")
+        ado_.set_state.assert_called_once_with(5, "Merged")
+        ado_.update_tags.assert_called_once_with(5, remove=["agent:claimed"])
+
+    def test_github_merged_lookup_skips_closed_unmerged(self):
+        from aif import scm
+        gh = scm.GitHub(mock.Mock(github_api="https://api.example.invalid", repo_name="o/r", github_token="t"))
+        pulls = [{"number": 1, "title": "x AB#5", "merged_at": None, "head": {"ref": "a"}, "created_at": "2"},
+                 {"number": 2, "title": "y AB#5", "merged_at": "2026-12-20T00:00:00Z", "head": {"ref": "b"}, "created_at": "1"}]
+        with mock.patch.object(scm.http, "request", return_value=pulls) as req:
+            self.assertEqual(gh.find_pr(5, merged=True)["id"], 2)
+        self.assertIn("state=closed", req.call_args.args[1])
 
 
 class SummaryTests(unittest.TestCase):
