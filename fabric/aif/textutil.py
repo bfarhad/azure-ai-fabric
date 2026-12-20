@@ -43,6 +43,16 @@ def slug(s, max_len=40):
     return (out[:max_len].strip("-")) or "task"
 
 
+# Everything the fabric writes runs under a shared identity, so the owner tells it apart by this mark.
+AI_MARK = "[ai-fabric]"
+AI_LABEL = "ai-fabric"
+
+
+def marked(s):
+    s = s or ""
+    return s if s.startswith(AI_MARK) else f"{AI_MARK} {s}"
+
+
 def truncate(s, n):
     s = s or ""
     return s if len(s) <= n else s[:n] + " ...[truncated]"

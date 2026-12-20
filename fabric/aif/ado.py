@@ -67,7 +67,7 @@ class Ado:
             return None
         return http.request("POST",
                             f"{self.proj_url()}/_apis/wit/workItems/{wid}/comments?api-version=7.1-preview.4",
-                            self.headers(), {"text": textutil.to_html(textutil.truncate(text, 30000))})
+                            self.headers(), {"text": textutil.to_html(textutil.marked(textutil.truncate(text, 30000)))})
 
     def set_state(self, wid, state):
         return self.patch(wid, [{"op": "add", "path": "/fields/System.State", "value": state}])

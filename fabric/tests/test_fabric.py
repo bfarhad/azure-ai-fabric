@@ -7,7 +7,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from aif import ado, config, gitutil, guard, http, log, textutil, tools  # noqa: E402
+from aif import ado, config, gitutil, guard, http, log, scm, textutil, tools  # noqa: E402
 from scripts import dispatch, run_agent  # noqa: E402
 
 
@@ -112,6 +112,43 @@ class AdoTests(unittest.TestCase):
 
     def test_wiql_quoting(self):
         self.assertEqual(ado.q("O'Brien"), "O''Brien")
+
+
+class MarkTests(unittest.TestCase):
+    def test_marked_prefixes_once(self):
+        self.assertEqual(textutil.marked("hi"), "[ai-fabric] hi")
+        self.assertEqual(textutil.marked(textutil.marked("hi")), "[ai-fabric] hi")
+
+    def test_work_item_comment_is_marked(self):
+        d = ado.Ado("https://dev.azure.com/o", "P", token="t")
+        with mock.patch.object(http, "request") as r:
+            d.comment(1, "done")
+            self.assertTrue(r.call_args[0][3]["text"].startswith("[ai-fabric] done"))
+
+    def test_github_pr_is_labelled_and_comments_marked(self):
+        g = scm.GitHub(config.Config(repo_name="o/r", github_token="t"))
+        pr = {"number": 7, "head": {"ref": "b"}, "html_url": "u"}
+        with mock.patch.object(http, "request", side_effect=[pr, None, None]) as r:
+            g.create_pr("b", "main", "t AB#1", "body", 1)
+            g.comment_pr({"id": 7}, "review")
+        self.assertTrue(r.call_args_list[1][0][1].endswith("/issues/7/labels"))
+        self.assertEqual(r.call_args_list[1][0][3], {"labels": ["ai-fabric"]})
+        self.assertTrue(r.call_args_list[2][0][3]["body"].startswith("[ai-fabric] review"))
+
+    def test_github_label_failure_keeps_the_pr(self):
+        g = scm.GitHub(config.Config(repo_name="o/r", github_token="t"))
+        pr = {"number": 7, "head": {"ref": "b"}, "html_url": "u"}
+        with mock.patch.object(http, "request", side_effect=[pr, http.HttpError(422, "label", "u")]):
+            self.assertEqual(g.create_pr("b", "main", "t AB#1", "body", 1)["id"], 7)
+
+    def test_azure_repos_pr_carries_the_label(self):
+        d = ado.Ado("https://dev.azure.com/o", "P", token="t")
+        a = scm.AzureRepos(config.Config(repo_name="r"), d)
+        with mock.patch.object(http, "request", return_value={"pullRequestId": 3, "sourceRefName": "refs/heads/b"}) as r:
+            a.create_pr("b", "main", "t", "body", 1)
+            a.comment_pr({"id": 3}, "review")
+        self.assertEqual(r.call_args_list[0][0][3]["labels"], [{"name": "ai-fabric"}])
+        self.assertTrue(r.call_args_list[1][0][3]["comments"][0]["content"].startswith("[ai-fabric] review"))
 
 
 class DispatchTests(unittest.TestCase):
