@@ -3,6 +3,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
@@ -118,6 +119,13 @@ class ExpertTests(unittest.TestCase):
         cfg = config.Config(sonnet_deployment="claude-sonnet", opus_deployment="claude-opus")
         self.assertEqual(agent.deployment_for(cfg, "spec"), "claude-opus")
         self.assertEqual(agent.deployment_for(cfg, "implement"), "claude-sonnet")
+
+    def test_foundry_client_retries_rate_limits(self):
+        cfg = config.Config(foundry_resource="synthetic-resource", opus_deployment="claude-opus")
+        with mock.patch.object(agent, "foundry_token", return_value="synthetic-token"):
+            client = agent.foundry_client(cfg, "spec")
+        self.assertEqual(client.anthropic_client.max_retries, agent.RATE_LIMIT_RETRIES)
+        self.assertIn("synthetic-resource", str(client.anthropic_client.base_url))
 
 
 if __name__ == "__main__":

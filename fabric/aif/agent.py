@@ -19,6 +19,9 @@ SCOPE = "https://cognitiveservices.azure.com/.default"
 EXPERT_TOOLS = {"Agent", "Task"}
 # Per model reply. Without it the Anthropic client sends 1024, which cuts a write_file call in half.
 REPLY_MAX_TOKENS = 16000  # non-streaming calls: the SDK refuses values above about 21k
+# A 429 from the per-minute token limit needs up to 60 s. The SDK default of 2 retries waits about 1.5 s;
+# 10 retries back off for about a minute, or follow retry-after when the service sends it.
+RATE_LIMIT_RETRIES = 10
 
 
 @dataclass
@@ -54,12 +57,14 @@ def foundry_token(min_minutes):
 
 def foundry_client(cfg, role):
     from agent_framework.anthropic import AnthropicFoundryClient
+    from anthropic import AsyncAnthropicFoundry
     if not cfg.foundry_resource:
         raise RuntimeError("FOUNDRY_RESOURCE is not set")
     token = foundry_token(cfg.timeout_minutes[role] + 5)
-    return AnthropicFoundryClient(
-        model=deployment_for(cfg, role), resource=cfg.foundry_resource, azure_ad_token_provider=lambda: token,
-        function_invocation_configuration=limits(cfg, role))
+    sdk = AsyncAnthropicFoundry(resource=cfg.foundry_resource, azure_ad_token_provider=lambda: token,
+                                max_retries=RATE_LIMIT_RETRIES)
+    return AnthropicFoundryClient(model=deployment_for(cfg, role), anthropic_client=sdk,
+                                  function_invocation_configuration=limits(cfg, role))
 
 
 def limits(cfg, role):
