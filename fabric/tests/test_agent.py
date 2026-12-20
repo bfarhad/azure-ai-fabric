@@ -25,6 +25,7 @@ class ScriptedClient(FunctionInvocationLayer, ChatMiddlewareLayer, BaseChatClien
 
     def _inner_get_response(self, *, messages, stream, options, **kwargs):
         self.offered.append(sorted(t.name for t in (options.get("tools") or [])))
+        self.max_tokens = options.get("max_tokens")
         self.results = [str(getattr(c, "result", "")) for m in messages for c in m.contents if c.type == "function_result"]
         return self._next()
 
@@ -81,6 +82,17 @@ class AgentRunTests(unittest.TestCase):
         res, _ = self.run_agent([call("list_files"), call("list_files"), answer("never")], ["Glob"])
         self.assertFalse(res.ok)
         self.assertIn("token budget", res.reason)
+
+    def test_reply_limit_is_sent(self):
+        _, client = self.run_agent([answer("done")], ["Read"])
+        self.assertEqual(client.max_tokens, agent.REPLY_MAX_TOKENS)
+
+    def test_cut_off_reply_fails_the_run(self):
+        cut = ChatResponse(messages=Message("assistant", []), finish_reason="length",
+                           usage_details=UsageDetails(input_token_count=100, output_token_count=10))
+        res, _ = self.run_agent([cut], ["Write"])
+        self.assertFalse(res.ok)
+        self.assertIn("cut off", res.reason)
 
     def test_experts_get_the_intersection_of_tools(self):
         res, client = self.run_agent([call("go_expert", task="look"), answer("expert done"), answer("all done")],
