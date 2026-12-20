@@ -86,6 +86,7 @@ def run_edit_role(cfg, ado, scm_, role, item):
     ado.update_tags(wid, remove=[cfg.tag_claimed, cfg.tag_reviewed])
     ado.comment(wid, f"AI fabric ({role}) opened a pull request: {pr.get('url', '')}\n\n{textutil.truncate(summary, 1500)}")
     log.info(f"done: {pr.get('url', '')}")
+    return pr.get("url", "")
 
 
 def run_review(cfg, ado, scm_, item):
@@ -112,6 +113,7 @@ def run_review(cfg, ado, scm_, item):
     scm_.comment_pr(pr, "AI review (advisory only; a human decides):\n\n" + textutil.truncate(res.text, 20000))
     ado.update_tags(wid, add=[cfg.tag_reviewed], remove=[cfg.tag_claimed])
     ado.comment(wid, f"AI fabric review posted on the pull request: {pr.get('url', '')}")
+    return pr.get("url", "")
 
 
 def fail(cfg, ado, wid, reason):
@@ -138,12 +140,18 @@ def main():
             ado.set_state(wid, cfg.states["in_progress"])
         scm_ = scm.get_scm(cfg, ado)
         if a.role == "review":
-            run_review(cfg, ado, scm_, item)
+            url = run_review(cfg, ado, scm_, item)
         else:
-            run_edit_role(cfg, ado, scm_, a.role, item)
+            url = run_edit_role(cfg, ado, scm_, a.role, item)
     except Exception as e:
         fail(cfg, ado, wid, str(e))
+        report(cfg, ado, a.role, wid, "Failed:\n\n```\n" + textutil.truncate(str(e), 3000).replace("```", "'''") + "\n```")
         sys.exit(1)
+    report(cfg, ado, a.role, wid, f"Pull request: {url}")
+
+
+def report(cfg, ado, role, wid, result):
+    log.summary(cfg.artifact_dir, "agent", [f"{role} for [#{wid}]({ado.item_url(wid)})", "", result])
 
 
 if __name__ == "__main__":

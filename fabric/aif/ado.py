@@ -27,6 +27,9 @@ class Ado:
     def proj_url(self):
         return f"{self.org}/{urllib.parse.quote(self.project)}"
 
+    def item_url(self, wid):
+        return f"{self.proj_url()}/_workitems/edit/{wid}"
+
     def _write_guard(self, what):
         if self.dry_run:
             log.info(f"[dry-run] {what}")

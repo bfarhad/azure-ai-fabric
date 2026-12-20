@@ -7,7 +7,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from aif import ado, config, gitutil, guard, http, textutil, tools  # noqa: E402
+from aif import ado, config, gitutil, guard, http, log, textutil, tools  # noqa: E402
 from scripts import dispatch  # noqa: E402
 
 
@@ -109,6 +109,25 @@ class DispatchTests(unittest.TestCase):
         self.assertIn("NOT CONTAINS 'agent:reviewed'", q)
         self.assertIn("My''Proj", q)
         self.assertIn("[System.State] = 'PR review'", q)
+
+
+class SummaryTests(unittest.TestCase):
+    def test_summary_file_and_upload_command(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch("builtins.print") as p:
+            log.summary(d, "groom", ["| a | " + log.cell("x|y\nz") + " |"])
+            path = os.path.join(d, "groom-summary.md")
+            with open(path, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "| a | x\\|y z |\n")
+            p.assert_called_once_with(f"##vso[task.uploadsummary]{path}", flush=True)
+
+    def test_no_directory_writes_nothing(self):
+        with mock.patch("builtins.print") as p:
+            log.summary("", "groom", ["x"])
+            p.assert_not_called()
+
+    def test_item_url(self):
+        self.assertEqual(ado.Ado("https://dev.azure.com/org/", "Open Line").item_url(5),
+                         "https://dev.azure.com/org/Open%20Line/_workitems/edit/5")
 
 
 class CommandEnvTests(unittest.TestCase):

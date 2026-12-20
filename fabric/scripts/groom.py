@@ -101,6 +101,8 @@ def main():
     if cfg.artifact_dir:
         with open(os.path.join(cfg.artifact_dir, "groom-summary.json"), "w", encoding="utf-8") as f:
             json.dump(summary, f, indent=2)
+    log.summary(cfg.artifact_dir, "groom", [f"Groomed {len(summary)} item(s).", "", "| Item | Verdict | Title |", "|---|---|---|"]
+                + [f"| [#{s['id']}]({ado.item_url(s['id'])}) | {s['verdict']} | {log.cell(s['title'])} |" for s in summary])
 
 
 if __name__ == "__main__":

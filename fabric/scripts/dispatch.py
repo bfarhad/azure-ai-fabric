@@ -65,7 +65,7 @@ def main():
     running = len(ado.wiql(wiql(cfg, "in_progress", with_claim=True), top=50))
     slots = max(0, cfg.max_concurrent - running)
     log.section(f"running={running} max={cfg.max_concurrent} free slots={slots}")
-    queued = 0
+    queued, rows = 0, []
     # Review work first (it unblocks humans), then implementation, then specs.
     for state_key, role in [("pr_review", "review"), ("ready", "implement"), ("spec_needed", "spec")]:
         if queued >= slots:
@@ -85,8 +85,11 @@ def main():
                 log.error(f"#{wid}: could not queue pipeline '{cfg.agent_pipeline}': {e}")
                 continue
             log.info(f"#{wid} -> {role}: run {run.get('id')} {run.get('url', '')}")
+            rows.append(f"| [#{wid}]({ado.item_url(wid)}) | {role} | [{run.get('id')}]({run.get('url', '')}) |")
             queued += 1
     log.info(f"queued {queued} run(s)")
+    if rows:
+        log.summary(cfg.artifact_dir, "dispatch", [f"Queued {queued} agent run(s).", "", "| Item | Role | Run |", "|---|---|---|"] + rows)
 
 
 if __name__ == "__main__":
