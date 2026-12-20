@@ -89,6 +89,19 @@ class AdoTests(unittest.TestCase):
                 mock.patch.object(self.a, "patch", side_effect=http.HttpError(412, "rev", "u")):
             self.assertFalse(self.a.claim(5, "agent:claimed"))
 
+    def test_update_tags_removes_with_replace(self):
+        item = {"id": 5, "rev": 7, "fields": {"System.Tags": "agent:claimed; go"}}
+        with mock.patch.object(self.a, "item", return_value=item), mock.patch.object(self.a, "patch") as p:
+            self.assertTrue(self.a.update_tags(5, add=["agent:needs-info"], remove=["agent:claimed"]))
+            self.assertEqual(p.call_args[0][1], [{"op": "replace", "path": "/fields/System.Tags",
+                                                  "value": "go; agent:needs-info"}])
+
+    def test_update_tags_on_untagged_item_adds(self):
+        item = {"id": 5, "rev": 7, "fields": {}}
+        with mock.patch.object(self.a, "item", return_value=item), mock.patch.object(self.a, "patch") as p:
+            self.a.update_tags(5, add=["agent:groomed"])
+            self.assertEqual(p.call_args[0][1][0]["op"], "add")
+
     def test_dry_run_never_writes(self):
         d = ado.Ado("https://dev.azure.com/o", "P", token="t", dry_run=True)
         with mock.patch.object(http, "request") as r:
