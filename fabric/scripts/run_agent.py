@@ -64,7 +64,8 @@ def run_edit_role(cfg, ado, scm_, role, item):
 
     changed = gitutil.changed_files(cfg.repo_dir)
     if not changed:
-        raise RuntimeError("the agent finished without changing any files")
+        raise RuntimeError("the agent finished without changing any files. Its last answer:\n\n"
+                           + (textutil.truncate(res.text, 2500) or "(empty)"))
     deny = guard.DEFAULT_DENY + cfg.guard_deny
     problems = guard.check(changed, allow=allow, deny=deny)
     if problems:
