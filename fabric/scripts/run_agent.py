@@ -94,7 +94,15 @@ def run_review(cfg, ado, scm_, item):
     wid = item["id"]
     pr = scm_.find_pr(wid)
     if not pr:
-        raise RuntimeError(f"no open pull request mentions AB#{wid}")
+        done = scm_.find_pr(wid, merged=True)
+        if not done:
+            raise RuntimeError(f"no open pull request mentions AB#{wid}")
+        # A person merged it before the review ran: the review is moot, the item is done.
+        ado.set_state(wid, cfg.states["merged"])
+        ado.update_tags(wid, remove=[cfg.tag_claimed])
+        ado.comment(wid, f"AI fabric: the pull request was merged before the review ran: {done.get('url', '')}")
+        log.info(f"already merged: {done.get('url', '')}")
+        return done.get("url", "")
     env = scm_.git_env()
     gitutil.fetch(cfg.repo_dir, env=env)
     base, head = f"origin/{cfg.default_branch}", f"origin/{pr['source']}"
