@@ -189,8 +189,8 @@ class Workspace:
         self._count()
         if len(content.encode()) > self.max_write_bytes:
             raise Denied(f"content is larger than {self.max_write_bytes} bytes")
-        full, rel = self._writable(path)
-        with self._write_lock:
+        with self._write_lock:  # also guards the changed-file limit in _writable
+            full, rel = self._writable(path)
             os.makedirs(os.path.dirname(full), exist_ok=True)
             with open(full, "w", encoding="utf-8") as f:
                 f.write(content)
@@ -200,8 +200,8 @@ class Workspace:
     def edit_file(self, path: str, old: str, new: str) -> str:
         """Replace the one place where `old` occurs in a file with `new`. `old` must occur exactly once."""
         self._count()
-        full, rel = self._writable(path)
         with self._write_lock:
+            full, rel = self._writable(path)
             with open(full, encoding="utf-8") as f:
                 text = f.read()
             n = text.count(old) if old else 0

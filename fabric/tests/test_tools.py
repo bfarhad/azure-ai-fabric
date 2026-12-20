@@ -107,6 +107,19 @@ class ParallelEditTests(WorkspaceCase):
             text = f.read()
         self.assertEqual([l.split(" ")[0] for l in text.splitlines()], [f"LINE-{i}" for i in range(30)])
 
+    def test_parallel_new_files_respect_the_file_limit(self):
+        from concurrent.futures import ThreadPoolExecutor
+        ws = self.ws(max_calls=100, max_files=3)
+
+        def write(i):
+            try:
+                ws.write_file(f"src/new-{i}.txt", "x")
+            except Denied:
+                pass
+        with ThreadPoolExecutor(30) as pool:
+            list(pool.map(write, range(30)))
+        self.assertEqual(len(ws.written), 3)
+
 
 class CommandTests(WorkspaceCase):
     def test_only_allowed_prefixes_run(self):
