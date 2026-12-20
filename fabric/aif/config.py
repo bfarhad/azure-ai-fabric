@@ -113,6 +113,7 @@ class Config:
     opus_deployment: str = ""
     haiku_deployment: str = ""
     models: dict = field(default_factory=lambda: {"groom": "sonnet", "spec": "opus", "implement": "sonnet", "review": "sonnet"})
+    implement_model_by_tag: list = field(default_factory=list)  # [(tag, model)], first tag the item has wins
     max_turns: dict = field(default_factory=lambda: {"groom": 12, "spec": 40, "implement": 80, "review": 40})
     timeout_minutes: dict = field(default_factory=lambda: {"groom": 15, "spec": 30, "implement": 45, "review": 25})
     max_tokens: dict = field(default_factory=lambda: dict(DEFAULT_MAX_TOKENS))
@@ -170,6 +171,7 @@ def load():
         sonnet_deployment=_get("SONNET_DEPLOYMENT"),
         opus_deployment=_get("OPUS_DEPLOYMENT"),
         haiku_deployment=_get("HAIKU_DEPLOYMENT"),
+        implement_model_by_tag=[tuple(x.strip() for x in p.split("=", 1)) for p in _list("MODEL_IMPLEMENT_BY_TAG") if "=" in p],
         models=models,
         max_turns=turns,
         timeout_minutes=mins,

@@ -33,6 +33,12 @@ param models array = [
     name: 'claude-opus'
     model: 'claude-opus-5-5'
     version: '1'
+    capacity: 40
+  }
+  {
+    name: 'claude-sonnet-55'
+    model: 'claude-sonnet-5-5'
+    version: '2'
     capacity: 25
   }
 ]

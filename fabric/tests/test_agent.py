@@ -107,6 +107,17 @@ class AgentRunTests(unittest.TestCase):
         self.assertEqual(client.offered[0], ["read_file"])
 
 
+class DeploymentTests(unittest.TestCase):
+    def test_implement_model_follows_the_first_matching_tag(self):
+        cfg = config.Config(opus_deployment="claude-opus", sonnet_deployment="claude-sonnet",
+                            implement_model_by_tag=[("risk:high", "opus"), ("area:infra", "claude-sonnet")])
+        cfg.models = {"implement": "claude-sonnet-55", "spec": "opus"}
+        self.assertEqual(agent.deployment_for(cfg, "implement", ["area:infra", "Risk:High"]), "claude-opus")
+        self.assertEqual(agent.deployment_for(cfg, "implement", ["area:infra"]), "claude-sonnet")
+        self.assertEqual(agent.deployment_for(cfg, "implement", ["go"]), "claude-sonnet-55")
+        self.assertEqual(agent.deployment_for(cfg, "spec", ["area:infra"]), "claude-opus")  # rules are for implement only
+
+
 class ExpertTests(unittest.TestCase):
     def test_expert_tools_never_grow(self):
         parent = {"read_file": 1, "run_command": 2}

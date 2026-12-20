@@ -56,7 +56,8 @@ def run_edit_role(cfg, ado, scm_, role, item):
         ctx["spec_exists"] = True
     allow = SPEC_ALLOW if role == "spec" else None
     git_before = gitutil.git_dir_digest(cfg.repo_dir)
-    res = agent.run(cfg, role, *prompts.parts(cfg, role, **ctx), cfg.repo_dir, prompts.load_tools(cfg, role), allow=allow)
+    res = agent.run(cfg, role, *prompts.parts(cfg, role, **ctx), cfg.repo_dir, prompts.load_tools(cfg, role), allow=allow,
+                    tags=adomod.tags_of(item))
     if gitutil.git_dir_digest(cfg.repo_dir) != git_before:
         raise RuntimeError("the git configuration or hooks changed during the agent run; nothing is pushed")
     if not res.ok:

@@ -36,8 +36,11 @@ class BudgetExceeded(RuntimeError):
     pass
 
 
-def deployment_for(cfg, role):
+def deployment_for(cfg, role, tags=()):
     tier = cfg.models.get(role, "sonnet")
+    if role == "implement":
+        have = {t.lower() for t in tags}
+        tier = next((m for t, m in cfg.implement_model_by_tag if t.lower() in have), tier)
     name = {"sonnet": cfg.sonnet_deployment, "opus": cfg.opus_deployment, "haiku": cfg.haiku_deployment}.get(tier)
     return name or tier  # a full deployment name may be given as the tier
 
@@ -52,13 +55,13 @@ def foundry_token(min_minutes):
     return tok.token
 
 
-def foundry_client(cfg, role):
+def foundry_client(cfg, role, tags=()):
     from agent_framework.anthropic import AnthropicFoundryClient
     if not cfg.foundry_resource:
         raise RuntimeError("FOUNDRY_RESOURCE is not set")
     token = foundry_token(cfg.timeout_minutes[role] + 5)
     return AnthropicFoundryClient(
-        model=deployment_for(cfg, role), resource=cfg.foundry_resource, azure_ad_token_provider=lambda: token,
+        model=deployment_for(cfg, role, tags), resource=cfg.foundry_resource, azure_ad_token_provider=lambda: token,
         function_invocation_configuration=limits(cfg, role))
 
 
@@ -93,16 +96,16 @@ def expert_tools(parent, wanted):
     return {k: f for k, f in parent.items() if k in keep}
 
 
-def run(cfg, role, instructions, task, repo_dir, tool_lines, allow=None, client=None, env=None):
+def run(cfg, role, instructions, task, repo_dir, tool_lines, allow=None, client=None, env=None, tags=()):
     """Run the role: `instructions` is the role prompt (system), `task` the work item data (user message). Never raises for model or tool trouble: returns AgentResult(ok=False, reason=...)."""
     ws = Workspace(repo_dir, role, tool_lines, deny=cfg.guard_deny, allow=allow, pass_env=cfg.pass_env,
                    max_calls=cfg.max_tool_calls, max_files=cfg.max_files, max_write_bytes=cfg.max_write_bytes,
                    env=env)
-    log.info(f"agent: role={role} deployment={deployment_for(cfg, role)} max_turns={cfg.max_turns[role]} "
+    log.info(f"agent: role={role} deployment={deployment_for(cfg, role, tags)} max_turns={cfg.max_turns[role]} "
              f"max_tokens={cfg.max_tokens[role]} timeout={cfg.timeout_minutes[role]}m tools={sorted(ws.functions())}")
     used = {"in": 0, "out": 0}
     try:
-        client = client or foundry_client(cfg, role)
+        client = client or foundry_client(cfg, role, tags)
         res = asyncio.run(asyncio.wait_for(_run(cfg, role, instructions, task, ws, client, repo_dir, used),
                                            timeout=cfg.timeout_minutes[role] * 60 + 30))
     except asyncio.TimeoutError:
