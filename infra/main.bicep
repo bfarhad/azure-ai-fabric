@@ -35,12 +35,6 @@ param models array = [
     version: '1'
     capacity: 40
   }
-  {
-    name: 'claude-sonnet-55'
-    model: 'claude-sonnet-5-5'
-    version: '2'
-    capacity: 25
-  }
 ]
 
 @description('Roles that get their own identity. Each is a role an agent pipeline runs as.')

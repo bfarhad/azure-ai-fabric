@@ -53,10 +53,6 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(c.max_concurrent, 1)
             self.assertEqual(c.states["ready"], "Go")
 
-    def test_implement_model_by_tag_pairs(self):
-        with mock.patch.dict(os.environ, {"MODEL_IMPLEMENT_BY_TAG": "risk:high=opus, area:infra = claude-sonnet,bad"}):
-            self.assertEqual(config.load().implement_model_by_tag, [("risk:high", "opus"), ("area:infra", "claude-sonnet")])
-
     def test_provider_detection(self):
         with mock.patch.dict(os.environ, {"BUILD_REPOSITORY_PROVIDER": "GitHub"}, clear=False):
             os.environ.pop("REPO_PROVIDER", None)

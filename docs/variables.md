@@ -59,8 +59,7 @@ The states must exist in your process template. Rename them here instead of rena
 |---|---|---|
 | `FOUNDRY_RESOURCE` | none | Foundry resource name (output of the infra deployment). |
 | `SONNET_DEPLOYMENT`, `OPUS_DEPLOYMENT`, `HAIKU_DEPLOYMENT` | none | Deployment names, one per model tier you use. |
-| `MODEL_GROOM`, `MODEL_SPEC`, `MODEL_IMPLEMENT`, `MODEL_REVIEW` | `sonnet`, `opus`, `sonnet`, `sonnet` | Tier per role (`sonnet`, `opus`, `haiku`), or a deployment name. |
-| `MODEL_IMPLEMENT_BY_TAG` | empty | Implement model by work item tag, `tag=model` pairs, comma-separated; the first tag the item has wins, otherwise `MODEL_IMPLEMENT`. Example: `risk:high=opus,area:infra=claude-sonnet` |
+| `MODEL_GROOM`, `MODEL_SPEC`, `MODEL_IMPLEMENT`, `MODEL_REVIEW` | `sonnet`, `opus`, `sonnet`, `sonnet` | Tier per role. |
 | `MAX_TURNS_<ROLE>` | 12, 40, 80, 40 | Turn limit per run. |
 | `TIMEOUT_MINUTES_<ROLE>` | 15, 30, 45, 25 | Hard time limit per run. |
 | `MAX_TOKENS_<ROLE>` | 300000, 1000000, 3000000, 1000000 | Input plus output tokens per run (groom, spec, implement, review); the run stops when it is used up. |
