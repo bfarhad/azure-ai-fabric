@@ -81,7 +81,9 @@ class Ado:
                 new.append(t)
         if new == tags:
             return False
-        self.patch(wid, [{"op": "add", "path": "/fields/System.Tags", "value": textutil.join_tags(new)}])
+        # Boards ignores "add" with fewer tags (it only merges), so removing a tag needs "replace".
+        op = "replace" if tags else "add"
+        self.patch(wid, [{"op": op, "path": "/fields/System.Tags", "value": textutil.join_tags(new)}])
         return True
 
     def claim(self, wid, tag):
