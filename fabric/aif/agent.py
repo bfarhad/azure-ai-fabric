@@ -17,6 +17,8 @@ from .tools import Denied, Workspace
 
 SCOPE = "https://cognitiveservices.azure.com/.default"
 EXPERT_TOOLS = {"Agent", "Task"}
+# Per model reply. Without it the Anthropic client sends 1024, which cuts a write_file call in half.
+REPLY_MAX_TOKENS = 16000  # non-streaming calls: the SDK refuses values above about 21k
 
 
 @dataclass
@@ -144,17 +146,21 @@ async def _run(cfg, role, instructions, task, ws, client, repo_dir, used):
         return [FunctionTool(name=n, description=(f.__doc__ or "").strip(), func=f) for n, f in funcs.items()]
 
     mw = [budget, audit]
+    opts = {"max_tokens": REPLY_MAX_TOKENS}
     funcs = ws.functions()
     tools = as_tools(funcs)
     if ws.names & EXPERT_TOOLS:
         for e in load_experts(repo_dir):
             sub = Agent(client, e["prompt"], name=e["name"], description=e["description"],
-                        tools=as_tools(expert_tools(funcs, e["tools"])), middleware=mw)
+                        tools=as_tools(expert_tools(funcs, e["tools"])), middleware=mw, default_options=opts)
             tools.append(FunctionTool(name=re.sub(r"\W", "_", e["name"]), func=_ask(sub),
                                       description=f"Ask the expert: {e['description']} Give it the part of the work "
                                                   "and all the context it needs; it returns its answer."))
-    agent = Agent(client, instructions, name=f"aif-{role}", tools=tools, middleware=mw)
+    agent = Agent(client, instructions, name=f"aif-{role}", tools=tools, middleware=mw, default_options=opts)
     resp = await agent.run(task)
+    if resp.finish_reason == "length":
+        return AgentResult(False, text=resp.text or "",
+                           reason=f"a model reply hit the limit of {REPLY_MAX_TOKENS} tokens and was cut off")
     return AgentResult(True, text=resp.text or "")
 
 

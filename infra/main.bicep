@@ -33,7 +33,7 @@ param models array = [
     name: 'claude-opus'
     model: 'claude-opus-5-5'
     version: '1'
-    capacity: 25
+    capacity: 40
   }
 ]
 
