@@ -13,6 +13,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from aif import ado as adomod, config, log  # noqa: E402
 
 ROLE_BY_STATE = [("spec_needed", "spec"), ("ready", "implement"), ("pr_review", "review")]
+# Every state in which an item can hold a claim, so a spec or review run counts against MAX_CONCURRENT too.
+CLAIM_STATES = ("spec_needed", "ready", "in_progress", "pr_review")
 
 
 def base_clauses(cfg):
@@ -44,10 +46,15 @@ def parse_date(s):
         return None
 
 
-def release_stale(cfg, ado):
+def claimed_ids(cfg, ado):
     ids = []
-    for key in ("spec_needed", "ready", "in_progress", "pr_review"):
+    for key in CLAIM_STATES:
         ids += ado.wiql(wiql(cfg, key, with_claim=True), top=50)
+    return ids
+
+
+def release_stale(cfg, ado):
+    ids = claimed_ids(cfg, ado)
     now = datetime.now(timezone.utc)
     for it in ado.items(ids):
         changed = parse_date(adomod.field(it, "System.ChangedDate"))
@@ -62,7 +69,7 @@ def main():
     ado = adomod.Ado(cfg.org_url, cfg.project, cfg.token, cfg.pat, cfg.dry_run)
     release_stale(cfg, ado)
 
-    running = len(ado.wiql(wiql(cfg, "in_progress", with_claim=True), top=50))
+    running = len(claimed_ids(cfg, ado))
     slots = max(0, cfg.max_concurrent - running)
     log.section(f"running={running} max={cfg.max_concurrent} free slots={slots}")
     queued, rows = 0, []

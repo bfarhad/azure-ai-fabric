@@ -123,6 +123,26 @@ class DispatchTests(unittest.TestCase):
         self.assertIn("My''Proj", q)
         self.assertIn("[System.State] = 'PR review'", q)
 
+    def test_running_counts_claims_in_every_role_state(self):
+        cfg = config.Config()
+        claimed = {"Spec needed": [1], "Ready to build": [], "In progress": [2], "PR review": [3]}
+        fake = mock.Mock()
+        fake.wiql.side_effect = lambda q, top: next(v for k, v in claimed.items() if f"= '{k}'" in q)
+        self.assertEqual(sorted(dispatch.claimed_ids(cfg, fake)), [1, 2, 3])
+        self.assertTrue(all("CONTAINS 'agent:claimed'" in c.args[0] for c in fake.wiql.call_args_list))
+
+    def test_claimed_spec_run_uses_the_only_slot(self):
+        cfg = config.Config(max_concurrent=1)
+        fake = mock.Mock()
+        # #7 is claimed by a running spec agent, #8 waits for a spec.
+        fake.wiql.side_effect = lambda q, top: (([8] if "NOT CONTAINS 'agent:claimed'" in q else [7])
+                                                if "= 'Spec needed'" in q else [])
+        fake.items.side_effect = lambda ids: [{"id": i, "fields": {}} for i in ids]
+        with mock.patch.object(dispatch.config, "load", return_value=cfg), \
+                mock.patch.object(dispatch.adomod, "Ado", return_value=fake):
+            dispatch.main()
+        fake.queue_pipeline.assert_not_called()
+
 
 class SummaryTests(unittest.TestCase):
     def test_summary_file_and_upload_command(self):
