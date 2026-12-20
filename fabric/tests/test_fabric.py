@@ -123,6 +123,14 @@ class DispatchTests(unittest.TestCase):
         self.assertIn("My''Proj", q)
         self.assertIn("[System.State] = 'PR review'", q)
 
+    def test_running_counts_claims_in_every_role_state(self):
+        cfg = config.Config()
+        claimed = {"Spec needed": [1], "Ready to build": [], "In progress": [2], "PR review": [3]}
+        fake = mock.Mock()
+        fake.wiql.side_effect = lambda q, top: next(v for k, v in claimed.items() if f"= '{k}'" in q)
+        self.assertEqual(sorted(dispatch.claimed_ids(cfg, fake)), [1, 2, 3])
+        self.assertTrue(all("CONTAINS 'agent:claimed'" in c.args[0] for c in fake.wiql.call_args_list))
+
 
 class SummaryTests(unittest.TestCase):
     def test_summary_file_and_upload_command(self):
