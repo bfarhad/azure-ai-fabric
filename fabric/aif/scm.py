@@ -7,7 +7,7 @@ workItemRefs (Azure Repos).
 import re
 import urllib.parse
 
-from . import gitutil, http, log
+from . import gitutil, http, log, textutil
 
 
 def _pr_matches(wid, *texts):
@@ -74,6 +74,7 @@ class AzureRepos(Scm):
             "title": title,
             "description": body[:3900],
             "workItemRefs": [{"id": str(wid)}],
+            "labels": [{"name": textutil.AI_LABEL}],
         })
         return self._pr(r)
 
@@ -101,7 +102,7 @@ class AzureRepos(Scm):
             log.info(f"[dry-run] comment on PR {pr.get('id')}")
             return
         http.request("POST", f"{self._base()}/pullrequests/{pr['id']}/threads?api-version=7.1", self.ado.headers(),
-                     {"comments": [{"parentCommentId": 0, "content": text[:150000], "commentType": 1}], "status": 1})
+                     {"comments": [{"parentCommentId": 0, "content": textutil.marked(text)[:150000], "commentType": 1}], "status": 1})
 
 
 class GitHub(Scm):
@@ -129,6 +130,11 @@ class GitHub(Scm):
             return {"id": 0, "source": branch, "title": title, "url": "(dry run)"}
         r = http.request("POST", f"{self.cfg.github_api}/repos/{self._repo()}/pulls", self._h(),
                          {"title": title, "head": branch, "base": base, "body": body[:60000]})
+        try:  # the pull request exists already: a missing label must not fail the run
+            http.request("POST", f"{self.cfg.github_api}/repos/{self._repo()}/issues/{r['number']}/labels", self._h(),
+                         {"labels": [textutil.AI_LABEL]})
+        except http.HttpError as e:
+            log.warn(f"could not label PR {r['number']} {textutil.AI_LABEL}: {e}")
         return self._pr(r)
 
     def find_pr(self, wid, merged=False):
@@ -151,7 +157,7 @@ class GitHub(Scm):
             log.info(f"[dry-run] comment on PR {pr.get('id')}")
             return
         http.request("POST", f"{self.cfg.github_api}/repos/{self._repo()}/issues/{pr['id']}/comments", self._h(),
-                     {"body": text[:60000]})
+                     {"body": textutil.marked(text)[:60000]})
 
 
 def get_scm(cfg, ado):
