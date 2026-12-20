@@ -18,6 +18,7 @@ import os
 import re
 import subprocess
 import tempfile
+import threading
 
 from . import guard
 
@@ -100,6 +101,8 @@ class Workspace:
         self.max_calls, self.max_files, self.max_write_bytes = max_calls, max_files, max_write_bytes
         self.command_timeout, self.output_limit = command_timeout, output_limit
         self.calls, self.written = 0, set()
+        # The framework runs parallel tool calls in threads; two edits of one file must not overlap.
+        self._write_lock = threading.Lock()
         self.home = tempfile.mkdtemp(prefix="aif-home-")
         self.env = scrubbed_env(self.home, pass_env, env)
         self.redact = redactor(env)
@@ -186,28 +189,30 @@ class Workspace:
         self._count()
         if len(content.encode()) > self.max_write_bytes:
             raise Denied(f"content is larger than {self.max_write_bytes} bytes")
-        full, rel = self._writable(path)
-        os.makedirs(os.path.dirname(full), exist_ok=True)
-        with open(full, "w", encoding="utf-8") as f:
-            f.write(content)
-        self.written.add(rel)
+        with self._write_lock:  # also guards the changed-file limit in _writable
+            full, rel = self._writable(path)
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "w", encoding="utf-8") as f:
+                f.write(content)
+            self.written.add(rel)
         return f"wrote {rel}"
 
     def edit_file(self, path: str, old: str, new: str) -> str:
         """Replace the one place where `old` occurs in a file with `new`. `old` must occur exactly once."""
         self._count()
-        full, rel = self._writable(path)
-        with open(full, encoding="utf-8") as f:
-            text = f.read()
-        n = text.count(old) if old else 0
-        if n != 1:
-            raise Denied(f"`old` occurs {n} times in {rel}; give a longer, unique piece of text")
-        text = text.replace(old, new, 1)
-        if len(text.encode()) > self.max_write_bytes:
-            raise Denied(f"the file would be larger than {self.max_write_bytes} bytes")
-        with open(full, "w", encoding="utf-8") as f:
-            f.write(text)
-        self.written.add(rel)
+        with self._write_lock:
+            full, rel = self._writable(path)
+            with open(full, encoding="utf-8") as f:
+                text = f.read()
+            n = text.count(old) if old else 0
+            if n != 1:
+                raise Denied(f"`old` occurs {n} times in {rel}; give a longer, unique piece of text")
+            text = text.replace(old, new, 1)
+            if len(text.encode()) > self.max_write_bytes:
+                raise Denied(f"the file would be larger than {self.max_write_bytes} bytes")
+            with open(full, "w", encoding="utf-8") as f:
+                f.write(text)
+            self.written.add(rel)
         return f"edited {rel}"
 
     def run_command(self, argv: list[str], cwd: str = ".") -> str:

@@ -92,6 +92,35 @@ class WriteGuardTests(WorkspaceCase):
         self.assertTrue(ws.read_file("src/a.go").startswith("package b"))
 
 
+class ParallelEditTests(WorkspaceCase):
+    def test_parallel_edits_of_one_file_all_land(self):
+        # The framework runs parallel tool calls in threads (asyncio.to_thread); an AB#153 run lost half an edit.
+        from concurrent.futures import ThreadPoolExecutor
+        path = os.path.join(self.root, "src", "many.txt")
+        with open(path, "w") as f:
+            f.write("".join(f"line-{i}\n" for i in range(30)))
+        ws = self.ws(max_calls=100)
+        with ThreadPoolExecutor(30) as pool:
+            list(pool.map(lambda i: ws.edit_file("src/many.txt", f"line-{i}\n", f"LINE-{i} " + "x" * (i * 50) + "\n"),
+                          range(30)))
+        with open(path) as f:
+            text = f.read()
+        self.assertEqual([l.split(" ")[0] for l in text.splitlines()], [f"LINE-{i}" for i in range(30)])
+
+    def test_parallel_new_files_respect_the_file_limit(self):
+        from concurrent.futures import ThreadPoolExecutor
+        ws = self.ws(max_calls=100, max_files=3)
+
+        def write(i):
+            try:
+                ws.write_file(f"src/new-{i}.txt", "x")
+            except Denied:
+                pass
+        with ThreadPoolExecutor(30) as pool:
+            list(pool.map(write, range(30)))
+        self.assertEqual(len(ws.written), 3)
+
+
 class CommandTests(WorkspaceCase):
     def test_only_allowed_prefixes_run(self):
         ws = self.ws()
