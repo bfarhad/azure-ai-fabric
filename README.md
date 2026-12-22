@@ -7,9 +7,10 @@ charge of every decision that matters: approving a spec, merging a pull request,
 It works with code in **Azure Repos Git or GitHub**, in any language. You install it by adding three small
 pipeline files and one variable group to your repository. Nothing else in your repository changes.
 
-> Status: early release. The Python code and Bicep template are tested offline; the pipeline YAML and the
-> agent runtime have not been run against a live Azure DevOps organization or Foundry deployment by the author.
-> Start with `DRY_RUN=true` (the default the setup script writes).
+> Status: early release, in live use on one project since December 2026 (Azure Boards, a GitHub repository,
+> Claude on Foundry). The spec and implement agents opened 29 pull requests there in the first three days; a person
+> reviewed and merged each one, and finished a few implement runs by hand. The Python code and Bicep template are
+> also tested offline in CI. Start with `DRY_RUN=true` (the default the setup script writes).
 
 ## The process in one picture
 
