@@ -2,6 +2,7 @@
 import base64
 import json
 import os
+import socket
 import sys
 import threading
 import unittest
@@ -20,6 +21,9 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         self.server.seen.append((self.command, self.path, dict(self.headers), self.rfile.read(n)))
         status, body = self.server.script.pop(0)
+        if status is None:  # drop the connection without a reply
+            self.close_connection = True
+            return
         self.send_response(status)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -74,10 +78,16 @@ class HttpTests(unittest.TestCase):
             http.request("GET", self.url, retries=2)
         self.assertEqual(e.exception.status, 502)
 
+    def test_dropped_connection_is_retried(self):
+        self.srv.script = [(None, b""), (200, b"[1]")]
+        self.assertEqual(http.request("GET", self.url), [1])
+
     def test_unreachable_host_is_status_0(self):
-        self.srv.server_close()
+        with socket.socket() as s:  # a port nobody listens on
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
         with self.assertRaises(http.HttpError) as e:
-            http.request("GET", self.url, retries=1, timeout=2)
+            http.request("GET", f"http://127.0.0.1:{port}/x", retries=1, timeout=2)
         self.assertEqual(e.exception.status, 0)
 
 

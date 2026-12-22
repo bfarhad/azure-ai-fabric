@@ -38,7 +38,7 @@ def request(method, url, headers=None, body=None, retries=3, timeout=60):
                 time.sleep(min(2 ** attempt, 20))
                 continue
             raise HttpError(e.code, text, url)
-        except urllib.error.URLError as e:
+        except OSError as e:  # URLError, and resets or timeouts while reading the reply
             if attempt < retries:
                 time.sleep(min(2 ** attempt, 20))
                 continue
