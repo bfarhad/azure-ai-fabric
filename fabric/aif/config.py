@@ -120,6 +120,7 @@ class Config:
     max_files: int = 40
     max_write_bytes: int = 200_000
     pass_env: list = field(default_factory=list)
+    command_user: str = ""
     guard_deny: list = field(default_factory=list)
     artifact_dir: str = ""
 
@@ -178,6 +179,7 @@ def load():
         max_files=_int("MAX_FILES_CHANGED", 40),
         max_write_bytes=_int("MAX_WRITE_BYTES", 200_000),
         pass_env=_list("AGENT_PASS_ENV", []),
+        command_user=_get("AGENT_COMMAND_USER"),
         guard_deny=_list("GUARD_DENY", []),
         artifact_dir=_get("BUILD_ARTIFACTSTAGINGDIRECTORY") or _get("ARTIFACT_DIR"),
     )

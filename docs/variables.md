@@ -68,6 +68,7 @@ The states must exist in your process template. Rename them here instead of rena
 | `MAX_WRITE_BYTES` | `200000` | Largest file one write or edit may produce. |
 | `AGENT_EXTRA_TOOLS_<ROLE>` | none | Extra tools, comma separated, in the syntax of `fabric/agents/*.tools`: `Bash(npm test:*)` allows commands whose argv starts with `npm test`. |
 | `AGENT_PASS_ENV` | none | Extra environment variable names the agent's commands may see. Credentials (`SYSTEM_ACCESSTOKEN`, `GITHUB_TOKEN`, `ADO_*`, `AZURE_*`) are never passed, even if listed. |
+| `AGENT_COMMAND_USER` | none (`aif-cmd` in the runner image) | OS user the agent's commands run as, through `sudo -n -u`. The runner user needs a sudo rule for it and must be in its group: see `infra/runner/sandbox.sh`. If set and unusable, the run fails. |
 | `GUARD_DENY` | none | Extra path globs agents may never change. |
 
 ## Not variables

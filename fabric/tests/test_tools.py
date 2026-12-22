@@ -1,5 +1,7 @@
 """Guardrails of aif/tools.py. Standard library only: these tests run without the agent dependencies."""
 import os
+import pwd
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -185,6 +187,70 @@ class RedactionTests(WorkspaceCase):
         self.assertIn("0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdef", self.ws().read_file("src/a.go"))
 
 
+class CommandUserTests(WorkspaceCase):
+    def test_commands_go_through_sudo_and_timeout(self):
+        ws = self.ws(command_timeout=7)
+        self.assertEqual(ws._argv(["go", "test"]), ["go", "test"])
+        ws.command_user = "aif-cmd"
+        self.assertEqual(ws._argv(["go", "test"]),
+                         ["sudo", "-n", "-E", "-u", "aif-cmd", "--", "timeout", "-k", "5", "7", "go", "test"])
+
+
+SANDBOX_USER = os.environ.get("AIF_SANDBOX_USER", "")
+
+
+@unittest.skipUnless(SANDBOX_USER, "needs the command user of infra/runner/sandbox.sh: run infra/runner/sandbox.test.sh")
+class SandboxTests(WorkspaceCase):
+    LINES = IMPLEMENT + ["Bash(id:*)", "Bash(cat:*)", "Bash(touch:*)", "Bash(mkdir:*)", "Bash(git status:*)"]
+
+    def setUp(self):
+        super().setUp()
+        os.rmdir(os.path.join(self.root, ".git"))
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+
+    def sws(self, **kw):
+        return self.ws(self.LINES, command_user=SANDBOX_USER, **kw)
+
+    def test_commands_run_as_the_command_user(self):
+        self.assertIn(SANDBOX_USER, self.sws().run_command(["id", "-un"]))
+
+    def test_runner_environment_is_unreadable(self):
+        p = subprocess.Popen(["sleep", "30"], env={"SYSTEM_ACCESSTOKEN": "sys-token-value-123"})
+        self.addCleanup(p.kill)
+        ws = self.sws()
+        for pid in (p.pid, os.getpid()):
+            out = ws.run_command(["cat", f"/proc/{pid}/environ"])
+            self.assertIn("Permission denied", out)
+            self.assertNotIn("sys-token-value-123", out)
+
+    def test_checkout_is_shared_and_git_is_not(self):
+        ws = self.sws()
+        self.assertIn("exit code 0", ws.run_command(["mkdir", "-p", "out/x"]))
+        self.assertIn("exit code 0", ws.run_command(["touch", "out/x/f", "src/a.go"]))
+        ws.write_file("out/x/f", "runner edits what the command made")
+        ws.write_file("src/new/b.go", "package b\n")
+        self.assertIn("exit code 0", ws.run_command(["touch", "src/new/b.go"]))
+        self.assertIn("Permission denied", ws.run_command(["touch", ".git/hooks/pre-push"]))
+        self.assertIn("exit code 0", ws.run_command(["git", "status", "--short"]))
+        self.assertIn("exit code 0", ws.run_command(["touch", "made-in-src"], cwd="src"))
+        gitutil.discard_changes(self.root)  # the runner can clean up what the command user wrote
+        self.assertFalse(os.path.exists(os.path.join(self.root, "out")))
+
+    def test_home_and_path_come_from_the_scrubbed_environment(self):
+        ws = self.sws()
+        out = ws.run_command(["env"])
+        self.assertIn(f"HOME={ws.home}", out)
+        self.assertNotIn("SYSTEM_ACCESSTOKEN", out)
+        self.assertIn("exit code 0", ws.run_command(["touch", os.path.join(ws.home, "x")]))
+
+    def test_timeout_stops_the_command(self):
+        self.assertIn("timed out", self.sws(command_timeout=1).run_command(["sleep", "5"]))
+
+    def test_user_without_sudo_rule_fails_closed(self):
+        me = pwd.getpwuid(os.getuid()).pw_name  # the runner may not sudo to itself: no rule for that
+        with self.assertRaisesRegex(RuntimeError, "cannot run commands"):
+            self.ws(self.LINES, command_user=me)
+
 class GitDigestTests(unittest.TestCase):
     def test_config_or_hook_change_is_detected(self):
         with tempfile.TemporaryDirectory() as d:
@@ -197,6 +263,14 @@ class GitDigestTests(unittest.TestCase):
             after_hook = gitutil.git_dir_digest(d)
             subprocess.run(["git", "remote", "add", "origin", "https://evil.example/x.git"], cwd=d, check=True)
             self.assertNotEqual(after_hook, gitutil.git_dir_digest(d))
+
+    def test_swapped_git_directory_is_detected(self):
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["git", "init", "-q"], cwd=d, check=True)
+            before = gitutil.git_dir_digest(d)
+            os.rename(os.path.join(d, ".git"), os.path.join(d, "old"))
+            shutil.copytree(os.path.join(d, "old"), os.path.join(d, ".git"))  # same config and hooks, other .git
+            self.assertNotEqual(before, gitutil.git_dir_digest(d))
 
 
 if __name__ == "__main__":

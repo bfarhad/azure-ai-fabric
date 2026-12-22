@@ -92,6 +92,8 @@ def git_dir_digest(cwd):
     at another host (the push token would follow) or plant a hook."""
     h = hashlib.sha256()
     base = os.path.join(cwd, ".git")
+    st = os.stat(base)  # a command that may write the checkout root could swap in a copied .git
+    h.update(f"{st.st_ino}:{st.st_uid}\0".encode())
     paths = ["config"]
     for d in ("info", "hooks"):
         if os.path.isdir(os.path.join(base, d)):

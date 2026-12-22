@@ -14,8 +14,10 @@ The runner still checks the real diff afterwards (scripts/run_agent.py): command
 run code that can write files, which no tool-time check can see.
 """
 import fnmatch
+import grp
 import os
 import re
+import stat
 import subprocess
 import tempfile
 import threading
@@ -81,6 +83,33 @@ def scrubbed_env(home, extra=(), base=None):
     return env
 
 
+def share(root, home, user):
+    """Give `user` (AGENT_COMMAND_USER) the checkout and the run's home through its group, which the runner user is
+    a member of. .git is left as it is: commands can read it, never write it."""
+    gid = grp.getgrnam(user).gr_gid
+    os.umask(0o002)  # what the tools write later stays writable for that group
+    os.chown(home, -1, gid)
+    os.chmod(home, 0o2770)
+    with open(os.path.join(home, ".gitconfig"), "w", encoding="utf-8") as f:
+        f.write(f"[safe]\n\tdirectory = {root}\n")  # the checkout belongs to the runner user
+    parent = os.path.dirname(root)
+    while parent != os.path.dirname(parent):  # the command user must be able to reach the checkout: traverse only
+        st = os.stat(parent)
+        if st.st_uid == os.getuid():
+            os.chmod(parent, stat.S_IMODE(st.st_mode) | 0o001)
+        parent = os.path.dirname(parent)
+    for d, dirs, files in os.walk(root):
+        if d == root and ".git" in dirs:
+            dirs.remove(".git")
+        for p in [d] + [os.path.join(d, n) for n in files]:
+            st = os.lstat(p)
+            if stat.S_ISLNK(st.st_mode) or st.st_uid != os.getuid():
+                continue
+            extra = 0o2070 if stat.S_ISDIR(st.st_mode) else 0o060 | (0o010 if st.st_mode & 0o100 else 0)
+            os.chown(p, -1, gid)
+            os.chmod(p, stat.S_IMODE(st.st_mode) | extra)
+
+
 def _cap(text, limit):
     if len(text) <= limit:
         return text
@@ -92,7 +121,7 @@ class Workspace:
     """One agent run in one checkout. Build the tool list with `functions()`."""
 
     def __init__(self, root, role, tool_lines, deny=(), allow=None, pass_env=(), max_calls=200, max_files=40,
-                 max_write_bytes=200_000, command_timeout=300, output_limit=20_000, env=None):
+                 max_write_bytes=200_000, command_timeout=300, output_limit=20_000, env=None, command_user=""):
         self.root = os.path.realpath(root)
         self.role = role
         self.names, self.prefixes = parse_tools(tool_lines)
@@ -106,6 +135,21 @@ class Workspace:
         self.home = tempfile.mkdtemp(prefix="aif-home-")
         self.env = scrubbed_env(self.home, pass_env, env)
         self.redact = redactor(env)
+        self.command_user = command_user
+        if command_user:
+            share(self.root, self.home, command_user)
+            p = subprocess.run(self._argv(["true"]), env=self.env, capture_output=True, text=True, timeout=30)
+            if p.returncode:  # fail closed: never fall back to running commands as the runner user
+                raise RuntimeError(f"AGENT_COMMAND_USER={command_user}: cannot run commands as that user: "
+                                   f"{p.stderr.strip()[:300]}")
+
+    def _argv(self, argv):
+        """argv as AGENT_COMMAND_USER runs it. `timeout` runs as that user, so it can stop what the command
+        started; the runner user cannot signal those processes."""
+        if not self.command_user:
+            return argv
+        return ["sudo", "-n", "-E", "-u", self.command_user, "--",
+                "timeout", "-k", "5", str(self.command_timeout)] + argv
 
     # ------------------------------------------------------------------ checks
     def _count(self):
@@ -225,12 +269,15 @@ class Workspace:
             raise Denied(f"command not allowed for the {self.role} role. Allowed prefixes: {allowed}")
         workdir, _ = self._path(cwd) if cwd not in ("", ".") else (self.root, ".")
         try:
-            p = subprocess.run(argv, cwd=workdir, env=self.env, capture_output=True, text=True,
-                               timeout=self.command_timeout, shell=False, stdin=subprocess.DEVNULL)
+            p = subprocess.run(self._argv(argv), cwd=workdir, env=self.env, capture_output=True, text=True,
+                               timeout=self.command_timeout + (10 if self.command_user else 0), shell=False,
+                               stdin=subprocess.DEVNULL)
         except subprocess.TimeoutExpired:
             return f"timed out after {self.command_timeout} s"
         except FileNotFoundError:
             return f"{argv[0]}: command not found"
+        if self.command_user and p.returncode == 124:  # `timeout` stopped it
+            return f"timed out after {self.command_timeout} s"
         out = _cap((p.stdout or "") + (p.stderr or ""), self.output_limit)
         return self.redact(f"exit code {p.returncode}\n{out}")
 
