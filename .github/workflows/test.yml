@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.12"  # requirements.txt is compiled for 3.12
       - run: pip install --require-hashes -r fabric/requirements.txt
@@ -23,3 +23,12 @@ jobs:
       - run: infra/scripts/scripts.test.sh
       - run: infra/scripts/runner.test.sh
       - run: infra/runner/start.test.sh
+      - name: bicep build infra/main.bicep
+        env:
+          BICEP_VERSION: v0.49.2  # same as infra/runner/Dockerfile
+          BICEP_SHA256: 0ab9de90c2493f206f8281bae74f9ee2d5ed3605548dab1adf41fef185e1f7c5
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/bicep" "https://github.com/Azure/bicep/releases/download/$BICEP_VERSION/bicep-linux-x64"
+          echo "$BICEP_SHA256  $RUNNER_TEMP/bicep" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bicep"
+          "$RUNNER_TEMP/bicep" build infra/main.bicep --stdout > /dev/null
