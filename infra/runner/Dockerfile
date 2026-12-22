@@ -16,7 +16,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PATH=/opt/az/bin:/usr/local/go/bin:/usr/local/node/bin:$PATH
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl jq git make python3 python3-venv shellcheck xz-utils \
+ && apt-get install -y --no-install-recommends ca-certificates curl jq git make python3 python3-venv shellcheck sudo xz-utils \
  && rm -rf /var/lib/apt/lists/*
 
 # Node and Go (the consumer repository's tests), Bicep: tarballs or binaries, checked by sha256 or pinned.
@@ -34,6 +34,10 @@ RUN python3 -m venv /opt/az && /opt/az/bin/pip install --no-cache-dir "azure-cli
 
 # The agent runs as a non-root user; the dependency script needs root, so it runs before USER.
 RUN useradd --create-home --uid 1001 azp && mkdir /azp && chown azp /azp
+# The agent's commands run as aif-cmd (fabric/aif/tools.py): they cannot read the runner's tokens in /proc.
+COPY sandbox.sh /tmp/sandbox.sh
+RUN /tmp/sandbox.sh azp aif-cmd && rm /tmp/sandbox.sh
+ENV AGENT_COMMAND_USER=aif-cmd
 WORKDIR /azp
 RUN curl -fsSL -o /tmp/agent.tgz "https://download.agent.dev.azure.com/agent/${AGENT_VERSION}/vsts-agent-linux-x64-${AGENT_VERSION}.tar.gz" \
  && echo "${AGENT_SHA256}  /tmp/agent.tgz" | sha256sum -c - \

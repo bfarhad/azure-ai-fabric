@@ -3,7 +3,7 @@
 # or started from a laptop.
 # Usage: runner.sh image <resource-group> <deployment>
 #          Prints the runner image by digest. Builds it in the runner registry first when its tag is missing; the tag is
-#          a hash of infra/runner/Dockerfile and start.sh, so a changed file builds a new image and an unchanged one none.
+#          a hash of infra/runner/Dockerfile, start.sh and sandbox.sh, so a changed file builds a new image and an unchanged one none.
 #        runner.sh placeholder <resource-group> <deployment>
 #          Starts the placeholder job when it never ran successfully. A second start is harmless (same agent name).
 set -euo pipefail
@@ -17,7 +17,7 @@ case "$cmd" in
   image)
     registry=$(out runnerRegistry)
     [ -n "$registry" ] || { echo "deployment $dep has no runner registry: deployRunner and deployKeyVault must be true" >&2; exit 1; }
-    tag=$(cat "$runner_dir/Dockerfile" "$runner_dir/start.sh" | shasum -a 256 | cut -c1-12)
+    tag=$(cat "$runner_dir/Dockerfile" "$runner_dir/start.sh" "$runner_dir/sandbox.sh" | shasum -a 256 | cut -c1-12)
     if ! az acr repository show -n "$registry" --image "aif-runner:$tag" -o none 2>/dev/null; then
       echo "building aif-runner:$tag in $registry" >&2
       az acr build -r "$registry" -t "aif-runner:$tag" "$runner_dir" --only-show-errors -o none >&2

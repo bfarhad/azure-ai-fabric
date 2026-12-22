@@ -23,3 +23,4 @@ jobs:
       - run: infra/scripts/scripts.test.sh
       - run: infra/scripts/runner.test.sh
       - run: infra/runner/start.test.sh
+      - run: infra/runner/sandbox.test.sh
