@@ -16,7 +16,7 @@ resources:
       type: github
       name: YOUR_GITHUB_OWNER/azure-ai-fabric
       endpoint: YOUR_GITHUB_SERVICE_CONNECTION
-      ref: refs/tags/v0.1.0
+      ref: refs/tags/v0.2.6
 
 variables:
   - group: ai-fabric

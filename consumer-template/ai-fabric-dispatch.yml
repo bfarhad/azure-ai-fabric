@@ -16,7 +16,7 @@ resources:
       type: github                    # use "git" if you mirrored the fabric repo into Azure Repos
       name: YOUR_GITHUB_OWNER/azure-ai-fabric
       endpoint: YOUR_GITHUB_SERVICE_CONNECTION   # an Azure DevOps GitHub service connection (a literal name)
-      ref: refs/tags/v0.1.0           # pin a release
+      ref: refs/tags/v0.2.6           # pin a release
 
 variables:
   - group: ai-fabric
